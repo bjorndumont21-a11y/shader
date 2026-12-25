@@ -10,6 +10,11 @@ public final class VoxelGrid {
     /** Diz se um bloco do mundo (coordenadas de bloco) barra os micro-voxels. */
     public interface Solid {
         boolean isSolid(int x, int y, int z);
+
+        /** Blocos com buracos (porta aberta, cerca, laje): 4096 bits dos pixels ocupados, ou null. */
+        default long[] partial(int x, int y, int z) {
+            return null;
+        }
     }
 
     public static final class Cell {
@@ -42,6 +47,10 @@ public final class VoxelGrid {
 
     private final Set<Long> touched = new HashSet<>();
     private final Map<Long, Boolean> solidCache = new HashMap<>();
+    private final Map<Long, long[]> shapeCache = new HashMap<>();
+    private static final long[] NO_SHAPE = new long[0];
+    /** Onde líquido bateu neste tick: {x, y, z (em blocos), material}. */
+    public final List<double[]> splashes = new ArrayList<>();
     private final Random random = new Random(1234);
 
     /** Mesma organização de bits do BlockPos.asLong(): x(26) z(26) y(12). */
@@ -65,6 +74,19 @@ public final class VoxelGrid {
         return solidCache.computeIfAbsent(key(bx, by, bz), k -> solid.isSolid(bx, by, bz));
     }
 
+    private boolean blockedPixel(int bx, int by, int bz, int i) {
+        long[] m = shapeCache.computeIfAbsent(key(bx, by, bz), k -> {
+            long[] s = solid.partial(bx, by, bz);
+            return s == null ? NO_SHAPE : s;
+        });
+        return m.length != 0 && (m[i >> 6] & (1L << (i & 63))) != 0;
+    }
+
+    private void clearCaches() {
+        solidCache.clear();
+        shapeCache.clear();
+    }
+
     /** Leitura em coordenadas de micro-voxel. */
     public byte get(int x, int y, int z) {
         Cell c = cell(x >> 4, y >> 4, z >> 4);
@@ -72,7 +94,8 @@ public final class VoxelGrid {
     }
 
     private boolean free(int x, int y, int z) {
-        return !isSolid(x >> 4, y >> 4, z >> 4) && get(x, y, z) == Mat.AIR;
+        return !isSolid(x >> 4, y >> 4, z >> 4) && !blockedPixel(x >> 4, y >> 4, z >> 4, index(x & 15, y & 15, z & 15))
+                && get(x, y, z) == Mat.AIR;
     }
 
     public void set(int x, int y, int z, byte mat) {
@@ -113,7 +136,8 @@ public final class VoxelGrid {
     // ------------------------------------------------------------------ simulação
 
     public void tick(long time) {
-        solidCache.clear();
+        clearCaches();
+        splashes.clear();
         if (time % 5 == 0) checkNeighbours();
 
         List<Cell> active = new ArrayList<>();
@@ -160,6 +184,9 @@ public final class VoxelGrid {
                 int[] d = SPREAD[i];
                 if (isSolid(c.x + d[0], c.y + d[1], c.z + d[2])) mask |= 1 << i;
             }
+            // Abrir ou fechar uma porta muda o formato sem mudar o resto.
+            for (int[] d : SPREAD) mask = mask * 31 + Arrays.hashCode(solid.partial(c.x + d[0], c.y + d[1], c.z + d[2]));
+            mask = mask * 31 + Arrays.hashCode(solid.partial(c.x, c.y, c.z));
             if (mask != c.neighbourMask) {
                 c.neighbourMask = mask;
                 c.awake = true;
@@ -202,6 +229,11 @@ public final class VoxelGrid {
     private void move(int x, int y, int z, byte m) {
         if (free(x, y - 1, z)) {
             swap(x, y, z, x, y - 1, z);
+            // Respingo quando um fio de líquido que caía bate em algo.
+            if (Mat.isLiquid(m) && splashes.size() < 12 && !free(x, y - 2, z)
+                    && get(x, y + 1, z) == Mat.AIR && random.nextInt(12) == 0) {
+                splashes.add(new double[]{(x + 0.5) / 16, (y - 1) / 16.0, (z + 0.5) / 16, m});
+            }
             return;
         }
         boolean liquid = Mat.isLiquid(m);
@@ -280,7 +312,7 @@ public final class VoxelGrid {
             if (!isBlocked && !isSolid(p[0], p[1], p[2])) {
                 Cell c = cells.get(k);
                 for (int i = 0; i < 4096 && slots.size() < amount; i++) {
-                    if (c == null || c.v[i] == Mat.AIR) slots.add(new int[]{p[0], p[1], p[2], i});
+                    if ((c == null || c.v[i] == Mat.AIR) && !blockedPixel(p[0], p[1], p[2], i)) slots.add(new int[]{p[0], p[1], p[2], i});
                 }
             } else if (!start) {
                 continue; // não atravessa paredes
@@ -295,7 +327,7 @@ public final class VoxelGrid {
 
     /** Despeja um volume (um balde = 4096). Retorna false se não houver espaço. */
     public boolean pour(int bx, int by, int bz, byte mat, int amount) {
-        solidCache.clear();
+        clearCaches();
         if (isSolid(bx, by, bz)) return false;
         List<int[]> room = findRoom(bx, by, bz, amount, Set.of());
         if (room == null) return false;
@@ -338,7 +370,7 @@ public final class VoxelGrid {
 
     /** Após pistões mexerem nos voxels, fora do tick. */
     public void flushChanges() {
-        solidCache.clear();
+        clearCaches();
         finishChanges();
     }
 }

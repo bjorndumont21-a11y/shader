@@ -62,6 +62,30 @@ public class CoreTest {
         GreedyMesher.Sampler floor = (x, y, z) -> y < 0 ? Mat.WORLD : full.get(x, y, z);
         check(GreedyMesher.mesh(floor).size() == 5, "face encostada no chao e descartada");
 
+        // Parede fina com uma abertura (como uma porta aberta): a agua passa so pelo buraco.
+        for (boolean open : new boolean[]{false, true}) {
+            VoxelGrid d = new VoxelGrid();
+            long[] wall = new long[64];
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++)
+                    if (!(open && z >= 4 && z < 12 && y < 8)) {
+                        int i = VoxelGrid.index(8, y, z);
+                        wall[i >> 6] |= 1L << (i & 63);
+                    }
+            d.solid = new VoxelGrid.Solid() {
+                public boolean isSolid(int x, int y, int z) { return y != 0 || z != 0 || x < 0 || x > 1; }
+                public long[] partial(int x, int y, int z) { return x == 0 && y == 0 && z == 0 ? wall : null; }
+            };
+            for (int i = 0; i < 1024; i++) d.set(i % 8, 8 + i / 128, (i / 8) % 16, Mat.WATER);
+            settle(d, 2000);
+            long beyond = 0;
+            for (int x = 9; x < 32; x++)
+                for (int y = 0; y < 16; y++)
+                    for (int z = 0; z < 16; z++) if (d.get(x, y, z) == Mat.WATER) beyond++;
+            check(d.total(Mat.WATER) == 1024 && (open ? beyond > 100 : beyond == 0),
+                    (open ? "agua passa pela abertura: " : "parede fina segura a agua: ") + beyond);
+        }
+
         check(Easing.length(0, 16, 0, 48) == 0 && Easing.length(0, 16, 48, 48) == 16, "curva comeca e termina certo");
         check(Easing.visualLength(0, 16, 48, 48) == 16, "mola termina no alvo");
         byte[] data = new byte[4096];

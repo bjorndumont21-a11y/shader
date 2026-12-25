@@ -29,6 +29,9 @@ public final class ModBlocks {
     public static final Item INFINITE_BUCKET = new Item(new Item.Properties().stacksTo(1)
             .component(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
 
+    /** Baldes infinitos extras: nome -> (item, material). */
+    public static final java.util.Map<Item, Byte> INFINITE = new java.util.LinkedHashMap<>();
+
     public static BlockEntityType<StretchPistonBlockEntity> PISTON_ENTITY;
 
     private ModBlocks() {}
@@ -51,6 +54,13 @@ public final class ModBlocks {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(INFINITE_BUCKET));
 
+        INFINITE.put(INFINITE_BUCKET, com.pixelphysics.core.Mat.WATER);
+        infinite("infinite_lava_bucket", com.pixelphysics.core.Mat.LAVA);
+        infinite("infinite_sand_bucket", com.pixelphysics.core.Mat.SAND);
+        infinite("infinite_gravel_bucket", com.pixelphysics.core.Mat.GRAVEL);
+        infinite("infinite_snow_bucket", com.pixelphysics.core.Mat.SNOW);
+        infinite("infinite_slime_bucket", com.pixelphysics.core.Mat.SLIME);
+
         PISTON_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, PixelPhysicsMod.id("stretch_piston"),
                 BlockEntityType.Builder.of(StretchPistonBlockEntity::new, STRETCH_PISTON, STICKY_STRETCH_PISTON).build(null));
 
@@ -58,6 +68,14 @@ public final class ModBlocks {
             entries.accept(STRETCH_PISTON);
             entries.accept(STICKY_STRETCH_PISTON);
         });
+    }
+
+    private static void infinite(String name, byte mat) {
+        Item item = new Item(new Item.Properties().stacksTo(1)
+                .component(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
+        Registry.register(BuiltInRegistries.ITEM, PixelPhysicsMod.id(name), item);
+        INFINITE.put(item, mat);
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(item));
     }
 
     private static void block(String name, Block block) {

@@ -1,6 +1,11 @@
 package com.pixelphysics.world;
 
+import com.pixelphysics.core.Mat;
 import com.pixelphysics.core.VoxelGrid;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -10,7 +15,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Os micro-voxels de uma dimensão, salvos junto com o mundo. */
 public class MicroWorld extends SavedData {
@@ -28,17 +35,52 @@ public class MicroWorld extends SavedData {
     }
 
     private void bind(ServerLevel level) {
-        grid.solid = (x, y, z) -> {
-            BlockPos p = new BlockPos(x, y, z);
-            if (!level.isInWorldBounds(p) || !level.hasChunkAt(p)) return true;
-            BlockState s = level.getBlockState(p);
-            return !s.getCollisionShape(level, p).isEmpty() || !s.getFluidState().isEmpty();
+        grid.solid = new VoxelGrid.Solid() {
+            @Override
+            public boolean isSolid(int x, int y, int z) {
+                BlockPos p = new BlockPos(x, y, z);
+                if (!level.isInWorldBounds(p) || !level.hasChunkAt(p)) return true;
+                BlockState s = level.getBlockState(p);
+                return !s.getFluidState().isEmpty() || Block.isShapeFullBlock(s.getCollisionShape(level, p));
+            }
+
+            @Override
+            public long[] partial(int x, int y, int z) {
+                BlockPos p = new BlockPos(x, y, z);
+                if (!level.isInWorldBounds(p) || !level.hasChunkAt(p)) return null;
+                BlockState s = level.getBlockState(p);
+                VoxelShape shape = s.getCollisionShape(level, p);
+                if (shape.isEmpty() || Block.isShapeFullBlock(shape)) return null;
+                return SHAPES.computeIfAbsent(s, k -> pixels(shape));
+            }
         };
+    }
+
+    private static final Map<BlockState, long[]> SHAPES = new ConcurrentHashMap<>();
+
+    /** Converte a forma de colisão de um bloco em pixels ocupados. */
+    private static long[] pixels(VoxelShape shape) {
+        long[] bits = new long[64];
+        for (AABB box : shape.toAabbs()) {
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++)
+                    for (int x = 0; x < 16; x++) {
+                        if (box.contains((x + 0.5) / 16, (y + 0.5) / 16, (z + 0.5) / 16)) {
+                            int i = VoxelGrid.index(x, y, z);
+                            bits[i >> 6] |= 1L << (i & 63);
+                        }
+                    }
+        }
+        return bits;
     }
 
     public void tick(ServerLevel level) {
         if (paused || grid.cells.isEmpty()) return;
         grid.tick(level.getGameTime());
+        for (double[] p : grid.splashes) {
+            level.sendParticles(p[3] == Mat.LAVA ? ParticleTypes.LAVA : ParticleTypes.SPLASH,
+                    p[0], p[1] + 0.05, p[2], p[3] == Mat.LAVA ? 1 : 5, 0.08, 0.02, 0.08, 0.1);
+        }
         if (!grid.dirty.isEmpty()) setDirty();
     }
 

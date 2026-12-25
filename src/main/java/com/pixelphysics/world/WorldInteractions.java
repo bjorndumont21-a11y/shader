@@ -33,8 +33,10 @@ public final class WorldInteractions {
 
     private static InteractionResultHolder<ItemStack> useBucket(Player player, Level level, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        boolean infinite = stack.is(ModBlocks.INFINITE_BUCKET);
-        byte mat = stack.is(Items.WATER_BUCKET) || infinite ? Mat.WATER : stack.is(Items.LAVA_BUCKET) ? Mat.LAVA : Mat.AIR;
+        Byte endless = ModBlocks.INFINITE.get(stack.getItem());
+        boolean infinite = endless != null;
+        byte mat = infinite ? endless
+                : stack.is(Items.WATER_BUCKET) ? Mat.WATER : stack.is(Items.LAVA_BUCKET) ? Mat.LAVA : Mat.AIR;
         if (mat == Mat.AIR || player.isShiftKeyDown() || player.isSpectator()) return InteractionResultHolder.pass(stack);
 
         HitResult hit = player.pick(player.blockInteractionRange(), 1.0f, false);
@@ -46,7 +48,7 @@ public final class WorldInteractions {
 
         if (level instanceof ServerLevel server) {
             if (!MicroWorld.get(server).pour(target, mat)) return InteractionResultHolder.fail(stack);
-            sound(level, target, mat == Mat.WATER ? SoundEvents.BUCKET_EMPTY : SoundEvents.BUCKET_EMPTY_LAVA);
+            sound(level, target, mat == Mat.LAVA ? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY);
             if (!infinite) player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, new ItemStack(Items.BUCKET)));
             return InteractionResultHolder.consume(player.getItemInHand(hand));
         }
