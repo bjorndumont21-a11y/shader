@@ -86,6 +86,14 @@ public class CoreTest {
                     (open ? "agua passa pela abertura: " : "parede fina segura a agua: ") + beyond);
         }
 
+        // Queda de 16 m: na vida real com 10 m/s de maximo leva cerca de 2,1 s (42 ticks).
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.set(0, 256, 0, Mat.WATER);
+        int ticks = 0;
+        while (g.get(0, 0, 0) == Mat.AIR && ticks < 500) g.tick(++ticks);
+        check(ticks >= 36 && ticks <= 48, "queda de 16 m em " + ticks / 20.0 + " s");
+
         check(Easing.length(0, 16, 0, 48) == 0 && Easing.length(0, 16, 48, 48) == 16, "curva comeca e termina certo");
         check(Easing.visualLength(0, 16, 48, 48) == 16, "mola termina no alvo");
         byte[] data = new byte[4096];

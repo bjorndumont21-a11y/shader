@@ -24,6 +24,8 @@ public final class VoxelGrid {
         boolean awake = true;
         int neighbourMask = -1;
         final long[] moved = new long[64];
+        /** Há quantos ticks cada pixel está caindo (para acelerar). */
+        final byte[] age = new byte[4096];
 
         Cell(int x, int y, int z) {
             this.x = x;
@@ -32,9 +34,10 @@ public final class VoxelGrid {
         }
     }
 
-    private static final int SUBSTEPS = 4;
-    /** Areia e cascalho ganham passos extras: caem 3x mais rápido. */
-    private static final int SAND_SUBSTEPS = 12;
+    /** Passos laterais por tick. Areia e cascalho usam todos. */
+    private static final int SUBSTEPS = 8;
+    /** 9,8 m/s² com 1 bloco = 1 m: em pixels por tick ao quadrado. */
+    private static final double GRAVITY = 9.8 * 16 / (20 * 20);
     private static final int MAX_CELLS_PER_TICK = 96;
     private static final int LOOK = 12;
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -153,7 +156,7 @@ public final class VoxelGrid {
         for (Cell c : active) {
             if (c.count > 0 && isSolid(c.x, c.y, c.z)) displace(c.x, c.y, c.z, Set.of());
         }
-        for (int step = 0; step < SAND_SUBSTEPS; step++) {
+        for (int step = 0; step < SUBSTEPS; step++) {
             for (Cell c : active) Arrays.fill(c.moved, 0L);
             for (Cell c : active) simulate(c, time, step);
         }
@@ -201,24 +204,50 @@ public final class VoxelGrid {
             byte m = c.v[i];
             if (m == Mat.AIR || (c.moved[i >> 6] & (1L << (i & 63))) != 0) continue;
             int x = ox + (i & 15), y = oy + (i >> 8), z = oz + ((i >> 4) & 15);
-            if (step >= SUBSTEPS && m != Mat.SAND && m != Mat.GRAVEL) continue;
-            if (m == Mat.LAVA) {
-                if (touchesWater(x, y, z)) {
-                    put(c, i, Mat.STONE);
-                    continue;
-                }
-                if (time % 3 != 0 || step != 0) { // lava é mais lenta, mas continua acordada
-                    if (free(x, y - 1, z)) c.awake = true;
-                    if (time % 3 != 0) c.awake = true;
-                    continue;
-                }
-            }
-            if (m == Mat.SLIME && (time % 6 != 0 || step != 0)) { // slime escorre bem devagar
-                c.awake = true;
+            if (m == Mat.LAVA && touchesWater(x, y, z)) {
+                put(c, i, Mat.STONE);
                 continue;
             }
-            move(x, y, z, m);
+            // Quantas vezes por tick o material anda para o lado.
+            boolean side = switch (m) {
+                case Mat.WATER, Mat.SNOW -> step < 2;           // cerca de 2,5 m/s
+                case Mat.LAVA -> step == 0 && time % 4 == 0;    // cerca de 0,3 m/s
+                case Mat.SLIME -> step == 0 && time % 6 == 0;   // cerca de 0,2 m/s
+                default -> true;
+            };
+            if ((m == Mat.LAVA && time % 4 != 0) || (m == Mat.SLIME && time % 6 != 0)) c.awake = true;
+            if (step == 0 && fall(c, i, x, y, z, m)) continue;
+            if (side) move(x, y, z, m);
         }
+    }
+
+    /** Velocidade máxima de queda em pixels por tick (1 px/tick = 1,25 m/s). */
+    private static int maxFall(byte m) {
+        return switch (m) {
+            case Mat.SNOW -> 1;
+            case Mat.LAVA, Mat.SLIME -> 4;
+            default -> 8; // 10 m/s: gotas grandes de chuva
+        };
+    }
+
+    private boolean fall(Cell c, int i, int x, int y, int z, byte m) {
+        if (!free(x, y - 1, z)) {
+            c.age[i] = 0;
+            return false;
+        }
+        int age = Math.min(100, c.age[i] + 1);
+        int wanted = (int) Math.max(1, Math.min(maxFall(m), Math.round(GRAVITY * age)));
+        int d = 1;
+        while (d < wanted && free(x, y - d - 1, z)) d++;
+        swap(x, y, z, x, y - d, z);
+        c.age[i] = 0;
+        cell(x >> 4, (y - d) >> 4, z >> 4).age[index(x & 15, (y - d) & 15, z & 15)] = (byte) age;
+        // Respingo quando um fio de líquido que caía bate em algo.
+        if (Mat.isLiquid(m) && splashes.size() < 12 && !free(x, y - d - 1, z)
+                && get(x, y - d + 1, z) == Mat.AIR && random.nextInt(8) == 0) {
+            splashes.add(new double[]{(x + 0.5) / 16, (y - d) / 16.0, (z + 0.5) / 16, m});
+        }
+        return true;
     }
 
     private boolean touchesWater(int x, int y, int z) {
@@ -228,11 +257,10 @@ public final class VoxelGrid {
 
     private void move(int x, int y, int z, byte m) {
         if (free(x, y - 1, z)) {
-            swap(x, y, z, x, y - 1, z);
-            // Respingo quando um fio de líquido que caía bate em algo.
-            if (Mat.isLiquid(m) && splashes.size() < 12 && !free(x, y - 2, z)
-                    && get(x, y + 1, z) == Mat.AIR && random.nextInt(12) == 0) {
-                splashes.add(new double[]{(x + 0.5) / 16, (y - 1) / 16.0, (z + 0.5) / 16, m});
+            // Pó que está só escorregando no monte desce já; queda livre segue a gravidade.
+            boolean powder = !Mat.isLiquid(m) && m != Mat.SLIME && m != Mat.SNOW;
+            if (powder && cell(x >> 4, y >> 4, z >> 4).age[index(x & 15, y & 15, z & 15)] == 0) {
+                swap(x, y, z, x, y - 1, z);
             }
             return;
         }
