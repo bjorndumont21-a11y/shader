@@ -26,6 +26,7 @@ public class PixelPhysicsMod implements ModInitializer {
         ServerTickEvents.END_WORLD_TICK.register(level -> {
             MicroWorld world = MicroWorld.get(level);
             world.tick(level);
+            com.pixelphysics.world.EntityEffects.tick(level, world);
             MicroSync.sync(level, world);
         });
         MicroSync.register();

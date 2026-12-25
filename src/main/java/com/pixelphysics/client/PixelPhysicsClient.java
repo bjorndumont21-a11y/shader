@@ -3,6 +3,7 @@ package com.pixelphysics.client;
 import com.pixelphysics.net.Payloads;
 import com.pixelphysics.registry.ModBlocks;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -17,6 +18,8 @@ public class PixelPhysicsClient implements ClientModInitializer {
                 (payload, context) -> ClientCells.clear());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientCells.clear());
 
+        ClientMovement.register();
+        ClientTickEvents.END_CLIENT_TICK.register(ClientMovement::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(MicroRenderer::render);
         BlockEntityRenderers.register(ModBlocks.PISTON_ENTITY, context -> new StretchPistonRenderer());
     }

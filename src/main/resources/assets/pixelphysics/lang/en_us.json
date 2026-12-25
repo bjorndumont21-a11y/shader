@@ -4,5 +4,6 @@
   "block.pixelphysics.piston_filler": "Piston Rod",
   "commands.pixelphysics.clear": "Removed %s micro-pixels",
   "commands.pixelphysics.paused": "Simulation paused",
-  "commands.pixelphysics.resumed": "Simulation resumed"
+  "commands.pixelphysics.resumed": "Simulation resumed",
+  "item.pixelphysics.infinite_water_bucket": "Infinite Water Bucket"
 }

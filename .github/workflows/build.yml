@@ -19,6 +19,22 @@ jobs:
           set -o pipefail
           chmod +x gradlew
           ./gradlew build --no-daemon 2>&1 | tee build.log
+      - name: Simulador de slime
+        run: |
+          set -o pipefail
+          cd slime-sim && mvn -B clean package 2>&1 | tee ../maven.log
+      - name: Teste de servidor com o mod
+        continue-on-error: true
+        run: |
+          mkdir -p run
+          echo eula=true > run/eula.txt
+          (sleep 100
+           for c in "forceload add -16 -16 32 16" "setblock 0 100 0 pixelphysics:sticky_stretch_piston[facing=east]" \
+             "setblock 6 100 0 minecraft:slime_block" "setblock 12 100 0 pixelphysics:sticky_stretch_piston[facing=west]" \
+             "setblock 0 99 0 minecraft:redstone_block" "setblock 12 99 0 minecraft:redstone_block" \
+             "summon minecraft:pig 3 110 3" "pixelfluid toggle" "pixelfluid toggle"; do echo "$c"; sleep 3; done
+           echo "setblock 0 99 0 minecraft:air"; echo "setblock 12 99 0 minecraft:air"; sleep 10
+           echo "pixelfluid clear 8"; sleep 3; echo stop) | timeout 400 ./gradlew runServer --no-daemon 2>&1 | tee server.log
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -28,7 +44,8 @@ jobs:
         if: always()
         run: |
           mkdir /tmp/out
-          cp build.log /tmp/out/ || true
+          cp build.log maven.log server.log /tmp/out/ || true
+          cp slime-sim/target/slime-sim-1.0.0.jar /tmp/out/ || true
           cp build/libs/*.jar /tmp/out/ || true
           echo "$GITHUB_SHA" > /tmp/out/commit.txt
           cd /tmp/out

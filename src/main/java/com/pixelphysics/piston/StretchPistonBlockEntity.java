@@ -37,6 +37,12 @@ public class StretchPistonBlockEntity extends BlockEntity {
     private int occupied;
     /** Sinal com o qual a haste travou; só tenta de novo se o sinal mudar. */
     private int blockedSignal = -1;
+    /** Distância até o bloco de slime preso entre dois pistões grudentos (0 = nenhum). */
+    private int goo;
+
+    public int goo() {
+        return goo;
+    }
 
     public StretchPistonBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.PISTON_ENTITY, pos, state);
@@ -118,6 +124,7 @@ public class StretchPistonBlockEntity extends BlockEntity {
 
     /** Prepara o bloco k à frente: empurra blocos, micro-pixels e entidades, depois ocupa. */
     private boolean extendInto(ServerLevel level, BlockPos base, Direction facing, int k) {
+        if (goo > 0 && k >= goo) goo = 0;
         BlockPos p = base.relative(facing, k);
         if (!usable(level, p)) return false;
         MicroWorld micro = MicroWorld.get(level);
@@ -173,10 +180,27 @@ public class StretchPistonBlockEntity extends BlockEntity {
         BlockPos q = base.relative(facing, k + 1);
         if (!usable(level, q)) return;
         BlockState s = level.getBlockState(q);
+        if (s.is(Blocks.SLIME_BLOCK) && hasPartner(level, q, facing)) {
+            goo = k + 1; // o slime fica no lugar e estica
+            return;
+        }
         if (s.canBeReplaced() || !movable(level, q, s) || s.getPistonPushReaction() != PushReaction.NORMAL) return;
         if (!MicroWorld.get(level).displace(p, Set.of())) return;
         level.setBlock(p, s, Block.UPDATE_ALL);
         level.removeBlock(q, false);
+    }
+
+    /** Há outro pistão grudento do lado oposto do slime, apontando para cá? */
+    private static boolean hasPartner(ServerLevel level, BlockPos slime, Direction facing) {
+        for (int i = 1; i <= 17; i++) {
+            BlockPos p = slime.relative(facing, i);
+            if (!usable(level, p)) return false;
+            BlockState s = level.getBlockState(p);
+            if (s.is(ModBlocks.STICKY_STRETCH_PISTON)) {
+                return s.getValue(StretchPistonBlock.FACING) == facing.getOpposite();
+            }
+        }
+        return false;
     }
 
     private static void setHead(Level level, BlockPos pos, boolean head) {
@@ -208,6 +232,7 @@ public class StretchPistonBlockEntity extends BlockEntity {
         tag.putInt("elapsed", elapsed);
         tag.putInt("duration", duration);
         tag.putInt("occupied", occupied);
+        tag.putInt("goo", goo);
     }
 
     @Override
@@ -218,6 +243,7 @@ public class StretchPistonBlockEntity extends BlockEntity {
         elapsed = tag.getInt("elapsed");
         duration = tag.getInt("duration");
         occupied = tag.getInt("occupied");
+        goo = tag.getInt("goo");
     }
 
     @Override

@@ -26,6 +26,9 @@ public final class ModBlocks {
             .pushReaction(PushReaction.BLOCK)
             .isRedstoneConductor((state, level, pos) -> false));
 
+    public static final Item INFINITE_BUCKET = new Item(new Item.Properties().stacksTo(1)
+            .component(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
+
     public static BlockEntityType<StretchPistonBlockEntity> PISTON_ENTITY;
 
     private ModBlocks() {}
@@ -43,6 +46,10 @@ public final class ModBlocks {
         block("stretch_piston", STRETCH_PISTON);
         block("sticky_stretch_piston", STICKY_STRETCH_PISTON);
         Registry.register(BuiltInRegistries.BLOCK, PixelPhysicsMod.id("piston_filler"), PISTON_FILLER);
+
+        Registry.register(BuiltInRegistries.ITEM, PixelPhysicsMod.id("infinite_water_bucket"), INFINITE_BUCKET);
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(INFINITE_BUCKET));
 
         PISTON_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, PixelPhysicsMod.id("stretch_piston"),
                 BlockEntityType.Builder.of(StretchPistonBlockEntity::new, STRETCH_PISTON, STICKY_STRETCH_PISTON).build(null));

@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.block.Blocks;
 
 /** Desenha a haste como uma peça contínua que estica, mais a cabeça na ponta. */
 public class StretchPistonRenderer implements BlockEntityRenderer<StretchPistonBlockEntity> {
@@ -41,6 +42,22 @@ public class StretchPistonRenderer implements BlockEntityRenderer<StretchPistonB
         TextureAtlasSprite side = MicroRenderer.sprite("oak_planks");
         TextureAtlasSprite face = MicroRenderer.sprite(block.sticky ? "piston_top_sticky" : "piston_top");
         box(out, stack.last(), side, face, 0f, end, 0f, 1f, end + 0.25f, 1f, lightAt(be, facing, end + 0.2f), true);
+        // Fio de slime da cabeça até o bloco preso: afina no meio quanto mais estica.
+        int goo = be.goo();
+        float tip = length + 1f, gap = goo - tip;
+        if (goo > 0 && gap > 0.02f
+                && be.getLevel().getBlockState(be.getBlockPos().relative(facing, goo)).is(Blocks.SLIME_BLOCK)) {
+            TextureAtlasSprite slime = MicroRenderer.sprite("slime_block");
+            int parts = Math.max(2, (int) Math.ceil(gap * 3));
+            for (int i = 0; i < parts; i++) {
+                float mid = (i + 0.5f) / parts;
+                float thin = (float) (Math.sin(mid * Math.PI) * Math.min(0.8, gap / 10));
+                float half = 0.45f * (1 - thin);
+                float y0 = tip + gap * i / parts, y1 = tip + gap * (i + 1) / parts;
+                box(out, stack.last(), slime, slime, 0.5f - half, y0, 0.5f - half, 0.5f + half, y1, 0.5f + half,
+                        lightAt(be, facing, y0), true);
+            }
+        }
         stack.popPose();
     }
 

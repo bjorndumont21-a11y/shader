@@ -1,6 +1,7 @@
 package com.pixelphysics.world;
 
 import com.pixelphysics.core.Mat;
+import com.pixelphysics.registry.ModBlocks;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.core.BlockPos;
@@ -32,7 +33,8 @@ public final class WorldInteractions {
 
     private static InteractionResultHolder<ItemStack> useBucket(Player player, Level level, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        byte mat = stack.is(Items.WATER_BUCKET) ? Mat.WATER : stack.is(Items.LAVA_BUCKET) ? Mat.LAVA : Mat.AIR;
+        boolean infinite = stack.is(ModBlocks.INFINITE_BUCKET);
+        byte mat = stack.is(Items.WATER_BUCKET) || infinite ? Mat.WATER : stack.is(Items.LAVA_BUCKET) ? Mat.LAVA : Mat.AIR;
         if (mat == Mat.AIR || player.isShiftKeyDown() || player.isSpectator()) return InteractionResultHolder.pass(stack);
 
         HitResult hit = player.pick(player.blockInteractionRange(), 1.0f, false);
@@ -45,7 +47,7 @@ public final class WorldInteractions {
         if (level instanceof ServerLevel server) {
             if (!MicroWorld.get(server).pour(target, mat)) return InteractionResultHolder.fail(stack);
             sound(level, target, mat == Mat.WATER ? SoundEvents.BUCKET_EMPTY : SoundEvents.BUCKET_EMPTY_LAVA);
-            player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, new ItemStack(Items.BUCKET)));
+            if (!infinite) player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, new ItemStack(Items.BUCKET)));
             return InteractionResultHolder.consume(player.getItemInHand(hand));
         }
         return InteractionResultHolder.success(stack);
@@ -76,6 +78,7 @@ public final class WorldInteractions {
         if (item == Items.SAND) return Mat.SAND;
         if (item == Items.GRAVEL) return Mat.GRAVEL;
         if (item == Items.SNOW_BLOCK) return Mat.SNOW;
+        if (item == Items.SLIME_BLOCK) return Mat.SLIME;
         return Mat.AIR;
     }
 

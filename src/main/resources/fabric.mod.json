@@ -5,6 +5,7 @@
   "name": "PixelPhysics & StretchPistons",
   "description": "Água, lava, areia e neve em micro-pixels, e pistões que esticam.",
   "environment": "*",
+  "mixins": ["pixelphysics.mixins.json"],
   "entrypoints": {
     "main": [
       "com.pixelphysics.PixelPhysicsMod"

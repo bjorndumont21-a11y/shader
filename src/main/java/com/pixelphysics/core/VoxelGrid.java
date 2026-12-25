@@ -28,6 +28,8 @@ public final class VoxelGrid {
     }
 
     private static final int SUBSTEPS = 4;
+    /** Areia e cascalho ganham passos extras: caem 3x mais rápido. */
+    private static final int SAND_SUBSTEPS = 12;
     private static final int MAX_CELLS_PER_TICK = 96;
     private static final int LOOK = 12;
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -127,7 +129,7 @@ public final class VoxelGrid {
         for (Cell c : active) {
             if (c.count > 0 && isSolid(c.x, c.y, c.z)) displace(c.x, c.y, c.z, Set.of());
         }
-        for (int step = 0; step < SUBSTEPS; step++) {
+        for (int step = 0; step < SAND_SUBSTEPS; step++) {
             for (Cell c : active) Arrays.fill(c.moved, 0L);
             for (Cell c : active) simulate(c, time, step);
         }
@@ -172,6 +174,7 @@ public final class VoxelGrid {
             byte m = c.v[i];
             if (m == Mat.AIR || (c.moved[i >> 6] & (1L << (i & 63))) != 0) continue;
             int x = ox + (i & 15), y = oy + (i >> 8), z = oz + ((i >> 4) & 15);
+            if (step >= SUBSTEPS && m != Mat.SAND && m != Mat.GRAVEL) continue;
             if (m == Mat.LAVA) {
                 if (touchesWater(x, y, z)) {
                     put(c, i, Mat.STONE);
@@ -182,6 +185,10 @@ public final class VoxelGrid {
                     if (time % 3 != 0) c.awake = true;
                     continue;
                 }
+            }
+            if (m == Mat.SLIME && (time % 6 != 0 || step != 0)) { // slime escorre bem devagar
+                c.awake = true;
+                continue;
             }
             move(x, y, z, m);
         }
@@ -207,7 +214,7 @@ public final class VoxelGrid {
         for (int n = 0; n < 4; n++) {
             int[] d = SIDES[(r + n) & 3];
             int nx = x + d[0], nz = z + d[1];
-            if (free(nx, y, nz) && free(nx, y - 1, nz) && (m != Mat.SNOW || free(nx, y - 2, nz))) {
+            if (free(nx, y, nz) && free(nx, y - 1, nz) && ((m != Mat.SNOW && m != Mat.SLIME) || free(nx, y - 2, nz))) {
                 swap(x, y, z, nx, y - 1, nz);
                 return;
             }

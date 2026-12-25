@@ -4,5 +4,6 @@
   "block.pixelphysics.piston_filler": "Haste de Pistão",
   "commands.pixelphysics.clear": "Removidos %s micro-pixels",
   "commands.pixelphysics.paused": "Simulação pausada",
-  "commands.pixelphysics.resumed": "Simulação retomada"
+  "commands.pixelphysics.resumed": "Simulação retomada",
+  "item.pixelphysics.infinite_water_bucket": "Balde de Água Infinita"
 }
