@@ -1,0 +1,8 @@
+{
+  "block.pixelphysics.stretch_piston": "Pistão Elástico",
+  "block.pixelphysics.sticky_stretch_piston": "Pistão Elástico Grudento",
+  "block.pixelphysics.piston_filler": "Haste de Pistão",
+  "commands.pixelphysics.clear": "Removidos %s micro-pixels",
+  "commands.pixelphysics.paused": "Simulação pausada",
+  "commands.pixelphysics.resumed": "Simulação retomada"
+}

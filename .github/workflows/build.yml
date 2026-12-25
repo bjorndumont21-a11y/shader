@@ -1,0 +1,40 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Compilar
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew build --no-daemon 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: pixelphysics-jar
+          path: build/libs/*.jar
+      - name: Publicar resultado no ramo "resultado"
+        if: always()
+        run: |
+          mkdir /tmp/out
+          cp build.log /tmp/out/ || true
+          cp build/libs/*.jar /tmp/out/ || true
+          echo "$GITHUB_SHA" > /tmp/out/commit.txt
+          cd /tmp/out
+          git init -q -b resultado
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add .
+          git commit -qm "Resultado do build $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" resultado

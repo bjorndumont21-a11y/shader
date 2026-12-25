@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "pixelphysics",
+  "version": "${version}",
+  "name": "PixelPhysics & StretchPistons",
+  "description": "Água, lava, areia e neve em micro-pixels, e pistões que esticam.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.pixelphysics.PixelPhysicsMod"
+    ],
+    "client": [
+      "com.pixelphysics.client.PixelPhysicsClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "pixelphysics:block/sticky_stretch_piston"
+    },
+    "facing=down": {
+      "model": "pixelphysics:block/sticky_stretch_piston",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "pixelphysics:block/sticky_stretch_piston",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "pixelphysics:block/sticky_stretch_piston",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "pixelphysics:block/sticky_stretch_piston",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west": {
+      "model": "pixelphysics:block/sticky_stretch_piston",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,73 @@
+import com.pixelphysics.core.*;
+import java.util.*;
+
+public class CoreTest {
+    static int failures = 0;
+
+    static void check(boolean ok, String name) {
+        System.out.println((ok ? "OK    " : "FALHA ") + name);
+        if (!ok) failures++;
+    }
+
+    static int settle(VoxelGrid g, int max) {
+        for (int t = 1; t <= max; t++) {
+            g.tick(t);
+            if (!g.hasAwakeCells()) return t;
+        }
+        return -1;
+    }
+
+    public static void main(String[] args) {
+        // Piscina 2x2 fechada: um balde cai de 3 blocos de altura.
+        VoxelGrid g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0 || x < 0 || x > 1 || z < 0 || z > 1;
+        check(g.pour(0, 3, 0, Mat.WATER, 4096), "despejar balde");
+        int t = settle(g, 2000);
+        check(g.total(Mat.WATER) == 4096, "volume da agua conservado: " + g.total(Mat.WATER));
+        check(t > 0, "agua para de simular (ticks: " + t + ")");
+        int high = 0;
+        for (VoxelGrid.Cell c : g.cells.values())
+            for (int i = 0; i < 4096; i++) if (c.v[i] != 0) high = Math.max(high, c.y * 16 + (i >> 8));
+        check(high <= 6, "piscina 32x32 enche ~4 camadas (topo: " + high + ")");
+
+        // Areia forma monte inclinado.
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.pour(0, 1, 0, Mat.SAND, 4096);
+        t = settle(g, 2000);
+        check(g.total(Mat.SAND) == 4096 && t > 0, "areia conserva volume e assenta (ticks: " + t + ")");
+        check(g.cells.size() > 1, "areia escorre para blocos vizinhos");
+
+        // Agua em chao aberto se espalha e para.
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.pour(0, 0, 0, Mat.WATER, 4096);
+        t = settle(g, 3000);
+        check(g.total(Mat.WATER) == 4096 && t > 0, "agua em chao aberto assenta (ticks: " + t + ")");
+
+        // Pistao desloca sem apagar; sem espaco, recusa.
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.pour(5, 0, 5, Mat.SNOW, 3000);
+        check(g.displace(5, 0, 5, Set.of()), "deslocar");
+        check(g.cell(5, 0, 5).count == 0 && g.total(Mat.SNOW) == 3000, "deslocamento conserva volume");
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> !(x == 0 && y == 0 && z == 0);
+        g.pour(0, 0, 0, Mat.WATER, 100);
+        check(!g.displace(0, 0, 0, Set.of()) && g.total(Mat.WATER) == 100, "bloco selado recusa");
+
+        // Greedy meshing: cubo cheio = 6 quads; bloco vizinho solido esconde a face.
+        GreedyMesher.Sampler full = (x, y, z) -> (x < 0 || y < 0 || z < 0 || x > 15 || y > 15 || z > 15) ? Mat.AIR : Mat.WATER;
+        check(GreedyMesher.mesh(full).size() == 6, "cubo cheio vira 6 quads");
+        GreedyMesher.Sampler floor = (x, y, z) -> y < 0 ? Mat.WORLD : full.get(x, y, z);
+        check(GreedyMesher.mesh(floor).size() == 5, "face encostada no chao e descartada");
+
+        check(Easing.length(0, 16, 0, 48) == 0 && Easing.length(0, 16, 48, 48) == 16, "curva comeca e termina certo");
+        check(Easing.visualLength(0, 16, 48, 48) == 16, "mola termina no alvo");
+        byte[] data = new byte[4096];
+        Arrays.fill(data, 100, 900, Mat.SAND);
+        check(Arrays.equals(data, Rle.decode(Rle.encode(data))), "compressao ida e volta");
+
+        System.out.println(failures == 0 ? "TUDO PASSOU" : failures + " falha(s)");
+    }
+}

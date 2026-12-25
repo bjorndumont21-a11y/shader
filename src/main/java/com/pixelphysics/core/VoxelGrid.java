@@ -1,0 +1,337 @@
+package com.pixelphysics.core;
+
+import java.util.*;
+
+/**
+ * Grade esparsa de micro-voxels. Só existem na memória os blocos que têm alguma coisa dentro:
+ * cada um é um byte[4096] (16x16x16). Este arquivo não depende do Minecraft, por isso dá para testar.
+ */
+public final class VoxelGrid {
+    /** Diz se um bloco do mundo (coordenadas de bloco) barra os micro-voxels. */
+    public interface Solid {
+        boolean isSolid(int x, int y, int z);
+    }
+
+    public static final class Cell {
+        public final int x, y, z;
+        public final byte[] v = new byte[4096];
+        public int count;
+        boolean awake = true;
+        int neighbourMask = -1;
+        final long[] moved = new long[64];
+
+        Cell(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+    }
+
+    private static final int SUBSTEPS = 4;
+    private static final int MAX_CELLS_PER_TICK = 96;
+    private static final int LOOK = 12;
+    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    private static final int[][] SPREAD = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
+
+    public final Map<Long, Cell> cells = new HashMap<>();
+    /** Blocos que mudaram desde a última sincronização. */
+    public final Set<Long> dirty = new HashSet<>();
+    public Solid solid = (x, y, z) -> false;
+
+    private final Set<Long> touched = new HashSet<>();
+    private final Map<Long, Boolean> solidCache = new HashMap<>();
+    private final Random random = new Random(1234);
+
+    /** Mesma organização de bits do BlockPos.asLong(): x(26) z(26) y(12). */
+    public static long key(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
+    public static int index(int x, int y, int z) {
+        return (y << 8) | (z << 4) | x;
+    }
+
+    public Cell cell(int bx, int by, int bz) {
+        return cells.get(key(bx, by, bz));
+    }
+
+    private Cell create(int bx, int by, int bz) {
+        return cells.computeIfAbsent(key(bx, by, bz), k -> new Cell(bx, by, bz));
+    }
+
+    private boolean isSolid(int bx, int by, int bz) {
+        return solidCache.computeIfAbsent(key(bx, by, bz), k -> solid.isSolid(bx, by, bz));
+    }
+
+    /** Leitura em coordenadas de micro-voxel. */
+    public byte get(int x, int y, int z) {
+        Cell c = cell(x >> 4, y >> 4, z >> 4);
+        return c == null ? Mat.AIR : c.v[index(x & 15, y & 15, z & 15)];
+    }
+
+    private boolean free(int x, int y, int z) {
+        return !isSolid(x >> 4, y >> 4, z >> 4) && get(x, y, z) == Mat.AIR;
+    }
+
+    public void set(int x, int y, int z, byte mat) {
+        Cell c = create(x >> 4, y >> 4, z >> 4);
+        put(c, index(x & 15, y & 15, z & 15), mat);
+    }
+
+    private void put(Cell c, int i, byte mat) {
+        byte old = c.v[i];
+        if (old == mat) return;
+        if (old == Mat.AIR) c.count++;
+        if (mat == Mat.AIR) c.count--;
+        c.v[i] = mat;
+        long k = key(c.x, c.y, c.z);
+        dirty.add(k);
+        touched.add(k);
+    }
+
+    public long total(byte mat) {
+        long n = 0;
+        for (Cell c : cells.values()) for (byte b : c.v) if (b == mat) n++;
+        return n;
+    }
+
+    public boolean hasAwakeCells() {
+        return cells.values().stream().anyMatch(c -> c.awake);
+    }
+
+    /** Carrega um bloco salvo no disco. */
+    public void load(int bx, int by, int bz, byte[] data) {
+        Cell c = create(bx, by, bz);
+        System.arraycopy(data, 0, c.v, 0, Math.min(data.length, 4096));
+        c.count = 0;
+        for (byte b : c.v) if (b != Mat.AIR) c.count++;
+        dirty.add(key(bx, by, bz));
+    }
+
+    // ------------------------------------------------------------------ simulação
+
+    public void tick(long time) {
+        solidCache.clear();
+        if (time % 5 == 0) checkNeighbours();
+
+        List<Cell> active = new ArrayList<>();
+        for (Cell c : cells.values()) if (c.awake) active.add(c);
+        // Se houver blocos demais, sorteia quais rodam neste tick; o resto continua acordado.
+        if (active.size() > MAX_CELLS_PER_TICK) {
+            Collections.shuffle(active, random);
+            active = new ArrayList<>(active.subList(0, MAX_CELLS_PER_TICK));
+        }
+        active.sort(Comparator.comparingInt(c -> c.y));
+        for (Cell c : active) c.awake = false;
+
+        for (Cell c : active) {
+            if (c.count > 0 && isSolid(c.x, c.y, c.z)) displace(c.x, c.y, c.z, Set.of());
+        }
+        for (int step = 0; step < SUBSTEPS; step++) {
+            for (Cell c : active) Arrays.fill(c.moved, 0L);
+            for (Cell c : active) simulate(c, time, step);
+        }
+        finishChanges();
+    }
+
+    /** Acorda os vizinhos de tudo que mudou e apaga blocos vazios. */
+    private void finishChanges() {
+        for (long k : touched) {
+            Cell c = cells.get(k);
+            if (c == null) continue;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++) {
+                        Cell n = cell(c.x + dx, c.y + dy, c.z + dz);
+                        if (n != null) n.awake = true;
+                    }
+        }
+        touched.clear();
+        cells.values().removeIf(c -> c.count == 0);
+    }
+
+    /** Se um bloco vizinho foi quebrado ou colocado, o líquido parado precisa acordar. */
+    private void checkNeighbours() {
+        for (Cell c : cells.values()) {
+            int mask = isSolid(c.x, c.y, c.z) ? 64 : 0;
+            for (int i = 0; i < 6; i++) {
+                int[] d = SPREAD[i];
+                if (isSolid(c.x + d[0], c.y + d[1], c.z + d[2])) mask |= 1 << i;
+            }
+            if (mask != c.neighbourMask) {
+                c.neighbourMask = mask;
+                c.awake = true;
+            }
+        }
+    }
+
+    private void simulate(Cell c, long time, int step) {
+        if (c.count == 0 || isSolid(c.x, c.y, c.z)) return;
+        int ox = c.x << 4, oy = c.y << 4, oz = c.z << 4;
+        for (int i = 0; i < 4096; i++) { // índice cresce com y: processa de baixo para cima
+            byte m = c.v[i];
+            if (m == Mat.AIR || (c.moved[i >> 6] & (1L << (i & 63))) != 0) continue;
+            int x = ox + (i & 15), y = oy + (i >> 8), z = oz + ((i >> 4) & 15);
+            if (m == Mat.LAVA) {
+                if (touchesWater(x, y, z)) {
+                    put(c, i, Mat.STONE);
+                    continue;
+                }
+                if (time % 3 != 0 || step != 0) { // lava é mais lenta, mas continua acordada
+                    if (free(x, y - 1, z)) c.awake = true;
+                    if (time % 3 != 0) c.awake = true;
+                    continue;
+                }
+            }
+            move(x, y, z, m);
+        }
+    }
+
+    private boolean touchesWater(int x, int y, int z) {
+        for (int[] d : SPREAD) if (get(x + d[0], y + d[1], z + d[2]) == Mat.WATER) return true;
+        return false;
+    }
+
+    private void move(int x, int y, int z, byte m) {
+        if (free(x, y - 1, z)) {
+            swap(x, y, z, x, y - 1, z);
+            return;
+        }
+        boolean liquid = Mat.isLiquid(m);
+        // Pós afundam na água e na lava (troca de lugar, o volume se mantém).
+        if (!liquid && Mat.isLiquid(get(x, y - 1, z))) {
+            swap(x, y, z, x, y - 1, z);
+            return;
+        }
+        int r = random.nextInt(4);
+        for (int n = 0; n < 4; n++) {
+            int[] d = SIDES[(r + n) & 3];
+            int nx = x + d[0], nz = z + d[1];
+            if (free(nx, y, nz) && free(nx, y - 1, nz) && (m != Mat.SNOW || free(nx, y - 2, nz))) {
+                swap(x, y, z, nx, y - 1, nz);
+                return;
+            }
+        }
+        if (!liquid) return;
+
+        // Pressão: líquido com líquido em cima é empurrado para o lado.
+        if (Mat.isLiquid(get(x, y + 1, z))) {
+            for (int n = 0; n < 4; n++) {
+                int[] d = SIDES[(r + n) & 3];
+                if (free(x + d[0], y, z + d[1])) {
+                    swap(x, y, z, x + d[0], y, z + d[1]);
+                    return;
+                }
+            }
+        }
+        // Procura o desnível mais próximo e anda um passo na direção dele.
+        int best = LOOK + 1;
+        int[] bestDir = null;
+        for (int n = 0; n < 4; n++) {
+            int[] d = SIDES[(r + n) & 3];
+            for (int dist = 1; dist < best; dist++) {
+                int nx = x + d[0] * dist, nz = z + d[1] * dist;
+                if (!free(nx, y, nz)) break;
+                if (free(nx, y - 1, nz)) {
+                    best = dist;
+                    bestDir = d;
+                    break;
+                }
+            }
+        }
+        if (bestDir != null) swap(x, y, z, x + bestDir[0], y, z + bestDir[1]);
+    }
+
+    private void swap(int ax, int ay, int az, int bx, int by, int bz) {
+        Cell a = create(ax >> 4, ay >> 4, az >> 4);
+        Cell b = create(bx >> 4, by >> 4, bz >> 4);
+        int ia = index(ax & 15, ay & 15, az & 15), ib = index(bx & 15, by & 15, bz & 15);
+        byte ma = a.v[ia], mb = b.v[ib];
+        put(a, ia, mb);
+        put(b, ib, ma);
+        b.moved[ib >> 6] |= 1L << (ib & 63);
+    }
+
+    // ------------------------------------------------------------------ despejar, deslocar, limpar
+
+    /**
+     * Reserva espaço para "amount" voxels a partir do bloco inicial, se espalhando pelos vizinhos.
+     * Retorna null se não couber tudo (assim nada é perdido).
+     */
+    private List<int[]> findRoom(int bx, int by, int bz, int amount, Set<Long> blocked) {
+        List<int[]> slots = new ArrayList<>(amount);
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        queue.add(new int[]{bx, by, bz});
+        seen.add(key(bx, by, bz));
+        int visited = 0;
+        while (!queue.isEmpty() && slots.size() < amount && visited++ < 512) {
+            int[] p = queue.poll();
+            long k = key(p[0], p[1], p[2]);
+            boolean start = visited == 1;
+            boolean isBlocked = blocked.contains(k);
+            if (!isBlocked && !isSolid(p[0], p[1], p[2])) {
+                Cell c = cells.get(k);
+                for (int i = 0; i < 4096 && slots.size() < amount; i++) {
+                    if (c == null || c.v[i] == Mat.AIR) slots.add(new int[]{p[0], p[1], p[2], i});
+                }
+            } else if (!start) {
+                continue; // não atravessa paredes
+            }
+            for (int[] d : SPREAD) {
+                int nx = p[0] + d[0], ny = p[1] + d[1], nz = p[2] + d[2];
+                if (seen.add(key(nx, ny, nz))) queue.add(new int[]{nx, ny, nz});
+            }
+        }
+        return slots.size() == amount ? slots : null;
+    }
+
+    /** Despeja um volume (um balde = 4096). Retorna false se não houver espaço. */
+    public boolean pour(int bx, int by, int bz, byte mat, int amount) {
+        solidCache.clear();
+        if (isSolid(bx, by, bz)) return false;
+        List<int[]> room = findRoom(bx, by, bz, amount, Set.of());
+        if (room == null) return false;
+        for (int[] s : room) put(create(s[0], s[1], s[2]), s[3], mat);
+        finishChanges();
+        return true;
+    }
+
+    /** Tira tudo de um bloco (um pistão vai entrar) e coloca nos lados e em cima. */
+    public boolean displace(int bx, int by, int bz, Set<Long> alsoBlocked) {
+        Cell c = cell(bx, by, bz);
+        if (c == null || c.count == 0) return true;
+        Set<Long> blocked = new HashSet<>(alsoBlocked);
+        blocked.add(key(bx, by, bz));
+        List<int[]> room = findRoom(bx, by, bz, c.count, blocked);
+        if (room == null) return false;
+        int next = 0;
+        for (int i = 0; i < 4096; i++) {
+            byte m = c.v[i];
+            if (m == Mat.AIR) continue;
+            int[] s = room.get(next++);
+            put(create(s[0], s[1], s[2]), s[3], m);
+            put(c, i, Mat.AIR);
+        }
+        return true;
+    }
+
+    public int clear(int bx, int by, int bz, int radius) {
+        int removed = 0;
+        for (Iterator<Cell> it = cells.values().iterator(); it.hasNext(); ) {
+            Cell c = it.next();
+            if (Math.abs(c.x - bx) <= radius && Math.abs(c.y - by) <= radius && Math.abs(c.z - bz) <= radius) {
+                removed += c.count;
+                dirty.add(key(c.x, c.y, c.z));
+                it.remove();
+            }
+        }
+        return removed;
+    }
+
+    /** Após pistões mexerem nos voxels, fora do tick. */
+    public void flushChanges() {
+        solidCache.clear();
+        finishChanges();
+    }
+}
