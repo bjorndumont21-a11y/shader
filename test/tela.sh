@@ -28,18 +28,38 @@ usar() {
   sleep 1; shot "$1-a"
   sleep 8; shot "$1-b"
 }
-cmd tp Teste 0.5 -60 0.5 0 30
-cmd item replace entity Teste weapon.mainhand with pixelphysics:infinite_snow_bucket
-sleep 3
+usar agua-chao minecraft:water_bucket 0 40
+cmd pixelfluid clear 32
+usar slime-chao minecraft:slime_block 0 40
+cmd pixelfluid clear 32
+cmd fill -2 -60 4 2 -55 4 minecraft:stone
+usar agua-parede minecraft:water_bucket 0 -10
+usar slime-parede minecraft:slime_block 0 -10
+cmd pixelfluid clear 32
+usar infinito pixelphysics:infinite_slime_bucket 0 40
+cmd pixelfluid clear 32
+usar fonte pixelphysics:infinite_water_bucket 0 -5
+# piscina 3x3 para nadar
+cmd pixelfluid clear 40
+cmd fill 8 -60 8 12 -58 12 minecraft:glass hollow
+cmd fill 9 -60 9 11 -58 11 minecraft:air
+cmd fill 9 -61 9 11 -61 11 minecraft:stone
+cmd tp Teste 10.5 -55 5.5 0 35
+cmd item replace entity Teste weapon.mainhand with pixelphysics:infinite_water_bucket
+sleep 2
+cmd setblock 10 -58 10 minecraft:air
+cmd tp Teste 10.5 -57 8.9 0 55
+sleep 2
 xdotool mousemove 640 360 click 3
-sleep 8; shot neve
-cmd tp Teste 0.5 -56 -5.5 0 30
-sleep 2; shot neve-longe
-cmd fill -4 -60 0 4 -54 0 minecraft:stone
-cmd tp Teste 0.5 -60 -5.5 0 5
-sleep 2; shot neve-atras-da-parede
-cmd fill -4 -60 0 4 -54 0 minecraft:air
-sleep 2; shot parede-removida
+sleep 30
+shot piscina
+cmd tp Teste 10.5 -59 9.5 0 0
+sleep 6
+shot mergulho
+cmd data get entity Teste Pos
+xdotool keydown space; sleep 1; cmd data get entity Teste Pos; xdotool keyup space
+shot subindo
+sleep 2
 cmd stop
 sleep 15
 pkill -f runClient; pkill -f KnotClient; true
