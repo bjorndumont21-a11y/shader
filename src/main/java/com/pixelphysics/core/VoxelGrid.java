@@ -165,6 +165,7 @@ public final class VoxelGrid {
         for (Cell c : active) {
             if (c.count > 0 && isSolid(c.x, c.y, c.z)) displace(c.x, c.y, c.z, Set.of());
         }
+        moveJellies(active);
         for (int step = 0; step < SUBSTEPS; step++) {
             for (Cell c : active) Arrays.fill(c.moved, 0L);
             for (Cell c : active) simulate(c, time, step);
@@ -229,6 +230,57 @@ public final class VoxelGrid {
         }
     }
 
+    private record Pix(int x, int y, int z) {}
+
+    /** Slime não escorre: cada corpo de geleia cai inteiro, sem mudar de forma. */
+    private void moveJellies(List<Cell> active) {
+        Set<Pix> visited = new HashSet<>();
+        for (Cell c : active) {
+            for (int i = 0; i < 4096; i++) {
+                if (c.v[i] != Mat.SLIME) continue;
+                Pix seed = new Pix((c.x << 4) + (i & 15), (c.y << 4) + (i >> 8), (c.z << 4) + ((i >> 4) & 15));
+                if (visited.add(seed)) moveJelly(seed, visited);
+            }
+        }
+    }
+
+    private void moveJelly(Pix seed, Set<Pix> visited) {
+        List<Pix> body = new ArrayList<>();
+        Set<Pix> mine = new HashSet<>();
+        body.add(seed);
+        mine.add(seed);
+        for (int n = 0; n < body.size() && body.size() < 40000; n++) {
+            Pix p = body.get(n);
+            for (int[] d : SPREAD) {
+                Pix q = new Pix(p.x() + d[0], p.y() + d[1], p.z() + d[2]);
+                if (get(q.x(), q.y(), q.z()) == Mat.SLIME && mine.add(q)) body.add(q);
+            }
+        }
+        visited.addAll(mine);
+        Cell first = cell(seed.x() >> 4, seed.y() >> 4, seed.z() >> 4);
+        int si = index(seed.x() & 15, seed.y() & 15, seed.z() & 15);
+        int age = Math.min(100, first.age[si] + 1);
+        int wanted = (int) Math.max(1, Math.min(4, Math.round(GRAVITY * age)));
+        int d = wanted;
+        for (Pix p : body) {
+            for (int k = 1; k <= d; k++) {
+                Pix under = new Pix(p.x(), p.y() - k, p.z());
+                if (mine.contains(under)) break;
+                if (!free(under.x(), under.y(), under.z())) d = k - 1;
+            }
+            if (d == 0) break;
+        }
+        if (d == 0) {
+            first.age[si] = 0;
+            return;
+        }
+        for (Pix p : body) set(p.x(), p.y(), p.z(), Mat.AIR);
+        for (Pix p : body) {
+            set(p.x(), p.y() - d, p.z(), Mat.SLIME);
+            cell(p.x() >> 4, (p.y() - d) >> 4, p.z() >> 4).age[index(p.x() & 15, (p.y() - d) & 15, p.z() & 15)] = (byte) age;
+        }
+    }
+
     /** Acorda os vizinhos de tudo que mudou e apaga blocos vazios. */
     private void finishChanges() {
         for (long k : touched) {
@@ -268,7 +320,7 @@ public final class VoxelGrid {
         int ox = c.x << 4, oy = c.y << 4, oz = c.z << 4;
         for (int i = 0; i < 4096; i++) { // índice cresce com y: processa de baixo para cima
             byte m = c.v[i];
-            if (m == Mat.AIR || (c.moved[i >> 6] & (1L << (i & 63))) != 0) continue;
+            if (m == Mat.AIR || m == Mat.SLIME || (c.moved[i >> 6] & (1L << (i & 63))) != 0) continue;
             int x = ox + (i & 15), y = oy + (i >> 8), z = oz + ((i >> 4) & 15);
             if (m == Mat.LAVA && touchesWater(x, y, z)) {
                 put(c, i, Mat.STONE);

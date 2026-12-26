@@ -47,7 +47,7 @@ public final class WorldInteractions {
         if (!level.mayInteract(player, target)) return InteractionResultHolder.fail(stack);
 
         if (level instanceof ServerLevel server) {
-            boolean ok = infinite ? MicroWorld.get(server).toggleSource(target, mat) : MicroWorld.get(server).pour(target, mat);
+            boolean ok = infinite && mat != Mat.SLIME ? MicroWorld.get(server).toggleSource(target, mat) : MicroWorld.get(server).pour(target, mat);
             if (!ok) return InteractionResultHolder.fail(stack);
             sound(level, target, mat == Mat.LAVA ? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY);
             if (!infinite) player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, new ItemStack(Items.BUCKET)));

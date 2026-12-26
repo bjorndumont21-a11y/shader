@@ -23,6 +23,11 @@ public final class GreedyMesher {
     }
 
     public static List<Quad> mesh(Sampler s) {
+        return mesh(s, false);
+    }
+
+    /** smoothWater: não junta a água da superfície, para o desenho poder alisar cada pixel. */
+    public static List<Quad> mesh(Sampler s, boolean smoothWater) {
         List<Quad> out = new ArrayList<>();
         byte[] mask = new byte[256];
         int[] p = new int[3];
@@ -37,18 +42,26 @@ public final class GreedyMesher {
                         p[va] = v;
                         byte mat = s.get(p[0], p[1], p[2]);
                         p[a] = slice + dir;
-                        mask[v * 16 + u] = mat != Mat.AIR && visible(mat, s.get(p[0], p[1], p[2])) ? mat : Mat.AIR;
+                        boolean show = mat != Mat.AIR && visible(mat, s.get(p[0], p[1], p[2]));
+                        if (show && smoothWater && mat == Mat.WATER) {
+                            p[a] = slice;
+                            if (s.get(p[0], p[1] + 1, p[2]) == Mat.AIR) {
+                                mat = s.get(p[0], p[1] - 1, p[2]) == Mat.AIR ? Mat.WATER_DROP : Mat.WATER_TOP;
+                            }
+                        }
+                        mask[v * 16 + u] = show ? mat : Mat.AIR;
                     }
                 }
                 for (int v = 0; v < 16; v++) {
                     for (int u = 0; u < 16; u++) {
                         byte mat = mask[v * 16 + u];
                         if (mat == Mat.AIR) continue;
+                        boolean single = mat == Mat.WATER_TOP || mat == Mat.WATER_DROP;
                         int w = 1;
-                        while (u + w < 16 && mask[v * 16 + u + w] == mat) w++;
+                        while (!single && u + w < 16 && mask[v * 16 + u + w] == mat) w++;
                         int h = 1;
                         grow:
-                        while (v + h < 16) {
+                        while (!single && v + h < 16) {
                             for (int k = 0; k < w; k++) if (mask[(v + h) * 16 + u + k] != mat) break grow;
                             h++;
                         }

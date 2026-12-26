@@ -19,6 +19,7 @@ public class PixelPhysicsClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientCells.clear());
 
         ClientMovement.register();
+        ClientTickEvents.END_CLIENT_TICK.register(JellyRenderer::tick);
         ClientTickEvents.END_CLIENT_TICK.register(ClientMovement::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(MicroRenderer::render);
         BlockEntityRenderers.register(ModBlocks.PISTON_ENTITY, context -> new StretchPistonRenderer());

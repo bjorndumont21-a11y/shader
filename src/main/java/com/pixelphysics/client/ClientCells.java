@@ -25,10 +25,14 @@ public final class ClientCells {
 
     public static final Map<Long, Cell> CELLS = new HashMap<>();
 
+    /** Muda a cada atualização, para recalcular os corpos de geleia. */
+    public static int version;
+
     private ClientCells() {}
 
     /** A chave do servidor usa o mesmo formato de BlockPos.asLong(). */
     public static void update(long key, byte[] packed) {
+        version++;
         BlockPos pos = BlockPos.of(key);
         if (packed.length == 0) {
             CELLS.remove(key);
@@ -42,6 +46,7 @@ public final class ClientCells {
     }
 
     public static void clear() {
+        version++;
         CELLS.clear();
     }
 }

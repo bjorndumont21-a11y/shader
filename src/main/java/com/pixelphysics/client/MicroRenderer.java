@@ -52,20 +52,113 @@ public final class MicroRenderer {
                 BlockPos p = cell.pos;
                 if (camera.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) > MAX_DIST_SQ) continue;
                 if (context.frustum() != null && !context.frustum().isVisible(new AABB(p))) continue;
-                if (cell.mesh == null) cell.mesh = GreedyMesher.mesh((x, y, z) -> sample(level, cell, x, y, z));
+                if (cell.mesh == null) {
+                    cell.mesh = GreedyMesher.mesh((x, y, z) -> {
+                        byte m = sample(level, cell, x, y, z);
+                        return m == Mat.SLIME ? Mat.AIR : m; // o slime é desenhado como geleia
+                    }, true);
+                }
 
                 stack.pushPose();
                 stack.translate(p.getX() - camera.x, p.getY() - camera.y, p.getZ() - camera.z);
                 int light = LevelRenderer.getLightColor(level, p);
                 int water = BiomeColors.getAverageWaterColor(level, p);
                 for (GreedyMesher.Quad q : cell.mesh) {
-                    if ((q.mat() == Mat.WATER || q.mat() == Mat.SLIME) != (pass == 1)) continue;
-                    int color = q.mat() == Mat.WATER ? water : 0xFFFFFF;
-                    emit(out, stack.last(), p, time, q, color, q.mat() == Mat.LAVA ? LightTexture.FULL_BRIGHT : light);
+                    boolean isWater = q.mat() == Mat.WATER || q.mat() == Mat.WATER_TOP || q.mat() == Mat.WATER_DROP;
+                    if (isWater != (pass == 1)) continue;
+                    if (isWater) {
+                        water(out, stack.last(), level, cell, time, q, water, light);
+                    } else {
+                        emit(out, stack.last(), q, 0xFFFFFF, q.mat() == Mat.LAVA ? LightTexture.FULL_BRIGHT : light);
+                    }
                 }
                 stack.popPose();
             }
+            if (pass == 1) JellyRenderer.render(context, out);
         }
+    }
+
+    private static boolean wet(ClientLevel level, ClientCells.Cell cell, int x, int y, int z) {
+        byte m = sample(level, cell, Math.max(-16, Math.min(31, x)), y, Math.max(-16, Math.min(31, z)));
+        return m == Mat.WATER;
+    }
+
+    /** Altura (em pixels) da superfície num canto: média das colunas em volta, para não ficar em degraus. */
+    private static float surface(ClientLevel level, ClientCells.Cell cell, int x, int y, int z) {
+        float sum = 0;
+        int n = 0;
+        for (int dx = -2; dx <= 1; dx++) {
+            for (int dz = -2; dz <= 1; dz++) {
+                int t = y;
+                if (wet(level, cell, x + dx, y - 1, z + dz)) {
+                    while (t < y + 3 && wet(level, cell, x + dx, t, z + dz)) t++;
+                    if (t == y + 3) return y; // coluna funda: não mexe
+                } else {
+                    t = y - 1;
+                    while (t > y - 3 && !wet(level, cell, x + dx, t - 1, z + dz)) t--;
+                    if (!wet(level, cell, x + dx, t - 1, z + dz)) continue;
+                }
+                sum += t;
+                n++;
+            }
+        }
+        return n == 0 ? y : sum / n;
+    }
+
+    /** Água: superfície lisa com ondinhas, mais escura no fundo, gotas em fio claro. */
+    private static void water(VertexConsumer out, PoseStack.Pose pose, ClientLevel level, ClientCells.Cell cell,
+                              double time, GreedyMesher.Quad q, int color, int light) {
+        int a = q.face() / 2, ua = (a + 1) % 3, va = (a + 2) % 3;
+        boolean positive = q.face() % 2 == 1;
+        TextureAtlasSprite sprite = sprite("water_still");
+        float plane = (q.slice() + (positive ? 1 : 0)) / 16f;
+        int[][] corners = {{q.u(), q.v()}, {q.u() + q.w(), q.v()}, {q.u() + q.w(), q.v() + q.h()}, {q.u(), q.v() + q.h()}};
+        float[] normal = new float[3];
+        normal[a] = positive ? 1 : -1;
+        int[] cellPos = new int[3]; // pixel dono da face (só vale para faces de um pixel)
+        cellPos[a] = q.slice();
+        cellPos[ua] = q.u();
+        cellPos[va] = q.v();
+
+        int depth = 0;
+        while (depth < 10 && wet(level, cell, cellPos[0], cellPos[1] - depth - 1, cellPos[2])) depth++;
+        int alpha = q.mat() == Mat.WATER_DROP ? 170 : Math.min(255, 165 + depth * 9);
+        int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+        if (q.mat() == Mat.WATER_DROP) { // água caindo aerada fica esbranquiçada
+            r = (r + 255) / 2;
+            g = (g + 255) / 2;
+            b = (b + 255) / 2;
+        }
+
+        for (int i = 0; i < 4; i++) {
+            int[] c = corners[positive ? i : 3 - i];
+            float[] p = new float[3];
+            p[a] = plane;
+            p[ua] = c[0] / 16f;
+            p[va] = c[1] / 16f;
+            float tu = a == 0 ? p[2] : p[0];
+            float tv = a == 1 ? p[2] : 1 - p[1];
+            if (q.mat() == Mat.WATER_TOP && Math.round(p[1] * 16) == cellPos[1] + 1) {
+                int px = Math.round(p[0] * 16), pz = Math.round(p[2] * 16);
+                double wx = cell.pos.getX() + p[0], wz = cell.pos.getZ() + p[2];
+                p[1] = surface(level, cell, px, cellPos[1] + 1, pz) / 16f
+                        + (float) (Math.sin(wx * 5 + time * 0.18) * Math.cos(wz * 4 - time * 0.13)) * 0.008f;
+            } else if (q.mat() == Mat.WATER_DROP) { // fio fino e alongado
+                p[0] = (cellPos[0] + 0.5f) / 16f + (p[0] - (cellPos[0] + 0.5f) / 16f) * 0.55f;
+                p[2] = (cellPos[2] + 0.5f) / 16f + (p[2] - (cellPos[2] + 0.5f) / 16f) * 0.55f;
+                p[1] = cellPos[1] / 16f + (p[1] - cellPos[1] / 16f) * 2.6f;
+            }
+            out.addVertex(pose.pose(), p[0], p[1], p[2])
+                    .setColor(r, g, b, alpha)
+                    .setUv(sprite.getU(clamp(tu)), sprite.getV(clamp(tv)))
+                    .setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(light)
+                    .setNormal(pose, normal[0], normal[1], normal[2]);
+        }
+    }
+
+    private static float clamp(float f) {
+        return Math.max(0, Math.min(1, f));
     }
 
     private static byte sample(ClientLevel level, ClientCells.Cell cell, int x, int y, int z) {
@@ -77,7 +170,7 @@ public final class MicroRenderer {
         return m;
     }
 
-    private static void emit(VertexConsumer out, PoseStack.Pose pose, BlockPos pos, double time, GreedyMesher.Quad q, int color, int light) {
+    private static void emit(VertexConsumer out, PoseStack.Pose pose, GreedyMesher.Quad q, int color, int light) {
         int a = q.face() / 2, ua = (a + 1) % 3, va = (a + 2) % 3;
         boolean positive = q.face() % 2 == 1;
         TextureAtlasSprite sprite = sprite(TEXTURES[q.mat()]);
@@ -96,13 +189,7 @@ public final class MicroRenderer {
             // 1 micro-pixel = 1 pixel da textura; a textura fica "em pé" nas laterais.
             float tu = a == 0 ? p[2] : p[0];
             float tv = a == 1 ? p[2] : 1 - p[1];
-            float wx = 0, wz = 0;
-            if (q.mat() == Mat.SLIME) { // tremida de gelatina, maior no alto
-                double wave = time * 0.35 + (pos.getX() + pos.getZ()) * 0.7;
-                wx = (float) Math.sin(wave) * 0.035f * p[1];
-                wz = (float) Math.cos(wave * 0.8) * 0.035f * p[1];
-            }
-            out.addVertex(pose.pose(), p[0] + wx, p[1], p[2] + wz)
+            out.addVertex(pose.pose(), p[0], p[1], p[2])
                     .setColor((color >> 16) & 255, (color >> 8) & 255, color & 255, 255)
                     .setUv(sprite.getU(tu), sprite.getV(tv))
                     .setOverlay(OverlayTexture.NO_OVERLAY)

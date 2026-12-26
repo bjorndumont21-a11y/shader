@@ -120,7 +120,12 @@ public class CoreTest {
         g.solid = (x, y, z) -> y < 0;
         g.pour(0, 0, 0, Mat.SLIME, 4096);
         settle(g, 2000);
-        check(g.cell(0, 0, 0).count > 3600, "slime continua quase um cubo: " + g.cell(0, 0, 0).count);
+        check(g.cell(0, 0, 0).count == 4096, "slime nao escorre: " + g.cell(0, 0, 0).count);
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.pour(0, 3, 0, Mat.SLIME, 4096);
+        settle(g, 500);
+        check(g.cell(0, 0, 0) != null && g.cell(0, 0, 0).count == 4096 && g.total(Mat.SLIME) == 4096, "geleia cai inteira");
         g = new VoxelGrid();
         g.solid = (x, y, z) -> y < 0;
         g.pour(0, 2, 0, Mat.WATER, 4096);
