@@ -45,7 +45,7 @@ public class MarioLinkClient implements ClientModInitializer {
 
     private void tick(Minecraft mc) {
         LocalPlayer me = mc.player;
-        ClientLevel world = mc.world;
+        ClientLevel world = mc.level;
         if (me == null || world == null) return;
 
         if (!announced) {
