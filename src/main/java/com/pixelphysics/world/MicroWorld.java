@@ -75,7 +75,7 @@ public class MicroWorld extends SavedData {
     }
 
     public void tick(ServerLevel level) {
-        if (paused || grid.cells.isEmpty()) return;
+        if (paused || (grid.cells.isEmpty() && grid.sources.isEmpty())) return;
         NaturalBlocks.drain(level, this);
         grid.tick(level.getGameTime());
         for (double[] p : grid.splashes) {
@@ -87,6 +87,12 @@ public class MicroWorld extends SavedData {
 
     public boolean pour(BlockPos p, byte mat) {
         boolean ok = grid.pour(p.getX(), p.getY(), p.getZ(), mat, 4096);
+        if (ok) setDirty();
+        return ok;
+    }
+
+    public boolean toggleSource(BlockPos p, byte mat) {
+        boolean ok = grid.toggleSource(p.getX(), p.getY(), p.getZ(), mat);
         if (ok) setDirty();
         return ok;
     }
@@ -112,7 +118,16 @@ public class MicroWorld extends SavedData {
             CompoundTag c = list.getCompound(i);
             world.grid.load(c.getInt("x"), c.getInt("y"), c.getInt("z"), c.getByteArray("data"));
         }
+        for (int[] s : tag.getIntArray("sources").length == 0 ? new int[0][] : split(tag.getIntArray("sources"))) {
+            world.grid.sources.put(VoxelGrid.key(s[0], s[1], s[2]), s);
+        }
         return world;
+    }
+
+    private static int[][] split(int[] flat) {
+        int[][] out = new int[flat.length / 4][4];
+        for (int i = 0; i < out.length * 4; i++) out[i / 4][i % 4] = flat[i];
+        return out;
     }
 
     @Override
@@ -127,6 +142,7 @@ public class MicroWorld extends SavedData {
             list.add(c);
         }
         tag.put("cells", list);
+        tag.putIntArray("sources", grid.sources.values().stream().flatMapToInt(java.util.Arrays::stream).toArray());
         return tag;
     }
 }

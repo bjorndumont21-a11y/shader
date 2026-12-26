@@ -18,6 +18,7 @@ public final class GreedyMesher {
     static boolean visible(byte mat, byte neighbour) {
         if (neighbour == Mat.AIR) return true;
         // Areia debaixo d'água continua aparecendo; água contra água ou parede não.
+        if (neighbour == Mat.SLIME) return mat != Mat.SLIME;
         return mat != Mat.WATER && neighbour == Mat.WATER;
     }
 

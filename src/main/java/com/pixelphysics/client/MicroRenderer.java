@@ -41,6 +41,7 @@ public final class MicroRenderer {
         if (level == null || consumers == null || stack == null || ClientCells.CELLS.isEmpty()) return;
 
         Vec3 camera = context.camera().getPosition();
+        double time = (level.getGameTime() % 24000) + context.tickCounter().getGameTimeDeltaPartialTick(false);
         // Primeiro os sólidos, depois a água translúcida.
         for (int pass = 0; pass < 2; pass++) {
             RenderType type = pass == 0
@@ -58,9 +59,9 @@ public final class MicroRenderer {
                 int light = LevelRenderer.getLightColor(level, p);
                 int water = BiomeColors.getAverageWaterColor(level, p);
                 for (GreedyMesher.Quad q : cell.mesh) {
-                    if ((q.mat() == Mat.WATER) != (pass == 1)) continue;
+                    if ((q.mat() == Mat.WATER || q.mat() == Mat.SLIME) != (pass == 1)) continue;
                     int color = q.mat() == Mat.WATER ? water : 0xFFFFFF;
-                    emit(out, stack.last(), q, color, q.mat() == Mat.LAVA ? LightTexture.FULL_BRIGHT : light);
+                    emit(out, stack.last(), p, time, q, color, q.mat() == Mat.LAVA ? LightTexture.FULL_BRIGHT : light);
                 }
                 stack.popPose();
             }
@@ -76,7 +77,7 @@ public final class MicroRenderer {
         return m;
     }
 
-    private static void emit(VertexConsumer out, PoseStack.Pose pose, GreedyMesher.Quad q, int color, int light) {
+    private static void emit(VertexConsumer out, PoseStack.Pose pose, BlockPos pos, double time, GreedyMesher.Quad q, int color, int light) {
         int a = q.face() / 2, ua = (a + 1) % 3, va = (a + 2) % 3;
         boolean positive = q.face() % 2 == 1;
         TextureAtlasSprite sprite = sprite(TEXTURES[q.mat()]);
@@ -95,7 +96,13 @@ public final class MicroRenderer {
             // 1 micro-pixel = 1 pixel da textura; a textura fica "em pé" nas laterais.
             float tu = a == 0 ? p[2] : p[0];
             float tv = a == 1 ? p[2] : 1 - p[1];
-            out.addVertex(pose.pose(), p[0], p[1], p[2])
+            float wx = 0, wz = 0;
+            if (q.mat() == Mat.SLIME) { // tremida de gelatina, maior no alto
+                double wave = time * 0.35 + (pos.getX() + pos.getZ()) * 0.7;
+                wx = (float) Math.sin(wave) * 0.035f * p[1];
+                wz = (float) Math.cos(wave * 0.8) * 0.035f * p[1];
+            }
+            out.addVertex(pose.pose(), p[0] + wx, p[1], p[2] + wz)
                     .setColor((color >> 16) & 255, (color >> 8) & 255, color & 255, 255)
                     .setUv(sprite.getU(tu), sprite.getV(tv))
                     .setOverlay(OverlayTexture.NO_OVERLAY)

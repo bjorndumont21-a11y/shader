@@ -28,10 +28,14 @@ public final class ClientMovement {
         if (p == null || client.isPaused() || p.getAbilities().flying || p.isSpectator()) return;
         AABB box = p.getBoundingBox();
         Vec3 v = p.getDeltaMovement();
-        if (Collisions.count(p.level(), box, Mat.WATER) > 100) { // nadar
-            v = v.scale(0.8);
-            if (client.options.keyJump.isDown()) v = v.add(0, 0.1, 0);
+        // Nadar: a partir de uns 6 pixels de fundura. Afunda devagar, pulo sobe, Shift desce.
+        if (Collisions.count(p.level(), box, Mat.WATER) > 600) {
+            double up = v.y * 0.5 + 0.02;
+            if (client.options.keyJump.isDown()) up += 0.07; // sobe a cerca de 2 m/s
+            if (client.options.keyShift.isDown()) up -= 0.06;
+            v = new Vec3(v.x * 0.85, up, v.z * 0.85);
             p.setDeltaMovement(v);
+            p.resetFallDistance();
         }
         AABB feet = new AABB(box.minX, box.minY - 0.15, box.minZ, box.maxX, box.minY, box.maxZ);
         if (p.onGround() && lastY < -0.25 && !p.isShiftKeyDown()

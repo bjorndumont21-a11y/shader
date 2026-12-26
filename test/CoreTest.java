@@ -115,6 +115,30 @@ public class CoreTest {
             check(angle > 28 && angle < 43, "angulo do monte (material " + mat + "): " + Math.round(angle) + " graus");
         }
 
+        // Geleia mantem a forma; um balde de agua nao vira pelicula invisivel.
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.pour(0, 0, 0, Mat.SLIME, 4096);
+        settle(g, 2000);
+        check(g.cell(0, 0, 0).count > 3600, "slime continua quase um cubo: " + g.cell(0, 0, 0).count);
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.pour(0, 2, 0, Mat.WATER, 4096);
+        settle(g, 3000);
+        long bottom = 0, low = 0;
+        for (VoxelGrid.Cell c : g.cells.values())
+            for (int i = 0; i < 4096; i++) if (c.v[i] != 0) { if (i >> 8 == 0) bottom++; else low++; }
+        check(low > bottom, "poca tem espessura: " + bottom + " no fundo, " + low + " acima");
+
+        // Fonte infinita: o bloco fica cheio, sai material, e desligar apaga a fonte.
+        g = new VoxelGrid();
+        g.solid = (x, y, z) -> y < 0;
+        g.toggleSource(0, 2, 0, Mat.WATER);
+        for (int i = 1; i <= 100; i++) g.tick(i);
+        check(g.cell(0, 2, 0).count == 4096 && g.total(Mat.WATER) > 12000, "fonte continua cheia: " + g.total(Mat.WATER));
+        g.toggleSource(0, 2, 0, Mat.WATER);
+        check(g.sources.isEmpty() && g.cell(0, 2, 0) == null, "fonte desligada");
+
         check(Easing.length(0, 16, 0, 48) == 0 && Easing.length(0, 16, 48, 48) == 16, "curva comeca e termina certo");
         check(Easing.visualLength(0, 16, 48, 48) == 16, "mola termina no alvo");
         byte[] data = new byte[4096];

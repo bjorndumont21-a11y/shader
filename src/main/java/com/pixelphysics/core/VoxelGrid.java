@@ -40,12 +40,17 @@ public final class VoxelGrid {
     private static final double GRAVITY = 9.8 * 16 / (20 * 20);
     /** Fração (em 16 avos) das posições com a regra de achatamento, por material. */
     static final int SAND_SHARE = 5, GRAVEL_SHARE = 4, SNOW_SHARE = 3;
+    /** Espessura mínima de uma poça, em pixels (tensão superficial exagerada para dar para ver). */
+    private static final int PUDDLE = 3;
     private static final int MAX_CELLS_PER_TICK = 96;
     private static final int LOOK = 12;
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     private static final int[][] SPREAD = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
 
     public final Map<Long, Cell> cells = new HashMap<>();
+    /** Fontes infinitas: o bloco fica sempre cheio e solta material em volta. {x, y, z, material}. */
+    public final Map<Long, int[]> sources = new HashMap<>();
+    private static final int SOURCE_RATE = 160, SOURCE_CELL_LIMIT = 250;
     /** Blocos que mudaram desde a última sincronização. */
     public final Set<Long> dirty = new HashSet<>();
     public Solid solid = (x, y, z) -> false;
@@ -145,6 +150,7 @@ public final class VoxelGrid {
         splashes.clear();
         if (time % 5 == 0) checkNeighbours();
 
+        emitSources();
         List<Cell> active = new ArrayList<>();
         for (Cell c : cells.values()) if (c.awake) active.add(c);
         // Se houver blocos demais, sorteia quais rodam neste tick; o resto continua acordado.
@@ -154,6 +160,7 @@ public final class VoxelGrid {
         }
         active.sort(Comparator.comparingInt(c -> c.y));
         for (Cell c : active) c.awake = false;
+        active.removeIf(c -> sources.containsKey(key(c.x, c.y, c.z)));
 
         for (Cell c : active) {
             if (c.count > 0 && isSolid(c.x, c.y, c.z)) displace(c.x, c.y, c.z, Set.of());
@@ -163,6 +170,63 @@ public final class VoxelGrid {
             for (Cell c : active) simulate(c, time, step);
         }
         finishChanges();
+    }
+
+    /** Cria a fonte, ou desliga se já existe uma igual ali. Retorna false se não couber. */
+    public boolean toggleSource(int bx, int by, int bz, byte mat) {
+        clearCaches();
+        long k = key(bx, by, bz);
+        int[] old = sources.remove(k);
+        if (old != null && old[3] == mat) {
+            Cell c = cells.get(k);
+            if (c != null) for (int i = 0; i < 4096; i++) put(c, i, Mat.AIR);
+            finishChanges();
+            return true;
+        }
+        if (isSolid(bx, by, bz)) return false;
+        sources.put(k, new int[]{bx, by, bz, mat});
+        fill(bx, by, bz, mat);
+        finishChanges();
+        return true;
+    }
+
+    private void fill(int bx, int by, int bz, byte mat) {
+        Cell c = create(bx, by, bz);
+        if (c.count == 4096 && c.v[0] == mat) return;
+        for (int i = 0; i < 4096; i++) if (!blockedPixel(bx, by, bz, i)) put(c, i, mat);
+    }
+
+    private void emitSources() {
+        for (Iterator<int[]> it = sources.values().iterator(); it.hasNext(); ) {
+            int[] s = it.next();
+            if (isSolid(s[0], s[1], s[2])) { // colocaram um bloco em cima da fonte
+                it.remove();
+                continue;
+            }
+            byte mat = (byte) s[3];
+            fill(s[0], s[1], s[2], mat);
+            if (cells.size() >= SOURCE_CELL_LIMIT) continue;
+            int x = s[0] << 4, y = s[1] << 4, z = s[2] << 4, made = 0;
+            // Primeiro por baixo; se estiver apoiada, pelos quatro lados.
+            for (int i = 0; i < 256 && made < SOURCE_RATE; i++) {
+                int j = (i * 73 + random.nextInt(4)) & 255;
+                if (free(x + (j & 15), y - 1, z + (j >> 4))) {
+                    set(x + (j & 15), y - 1, z + (j >> 4), mat);
+                    made++;
+                }
+            }
+            for (int h = 0; h < 16 && made < SOURCE_RATE; h++) {
+                for (int a = 0; a < 16 && made < SOURCE_RATE; a++) {
+                    int[][] side = {{x - 1, y + h, z + a}, {x + 16, y + h, z + a}, {x + a, y + h, z - 1}, {x + a, y + h, z + 16}};
+                    for (int[] p : side) {
+                        if (made < SOURCE_RATE && free(p[0], p[1], p[2])) {
+                            set(p[0], p[1], p[2], mat);
+                            made++;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** Acorda os vizinhos de tudo que mudou e apaga blocos vazios. */
@@ -273,10 +337,13 @@ public final class VoxelGrid {
             return;
         }
         int r = random.nextInt(4);
+        int depth = 0;
+        while (depth < PUDDLE && Mat.isLiquid(get(x, y - 1 - depth, z))) depth++;
         for (int n = 0; n < 4; n++) {
             int[] d = SIDES[(r + n) & 3];
             int nx = x + d[0], nz = z + d[1];
-            if (free(nx, y, nz) && free(nx, y - 1, nz) && (m != Mat.SLIME || free(nx, y - 2, nz))) {
+            if (free(nx, y, nz) && free(nx, y - 1, nz) && (m != Mat.SLIME || deep(nx, y, nz, 12))
+                    && (!liquid || depth >= PUDDLE || hole(nx, y, nz, depth))) {
                 swap(x, y, z, nx, y - 1, nz);
                 return;
             }
@@ -290,7 +357,7 @@ public final class VoxelGrid {
         if (Mat.isLiquid(get(x, y + 1, z))) {
             for (int n = 0; n < 4; n++) {
                 int[] d = SIDES[(r + n) & 3];
-                if (free(x + d[0], y, z + d[1])) {
+                if (free(x + d[0], y, z + d[1]) && (depth >= PUDDLE || hole(x + d[0], y, z + d[1], depth))) {
                     swap(x, y, z, x + d[0], y, z + d[1]);
                     return;
                 }
@@ -304,7 +371,7 @@ public final class VoxelGrid {
             for (int dist = 1; dist < best; dist++) {
                 int nx = x + d[0] * dist, nz = z + d[1] * dist;
                 if (!free(nx, y, nz)) break;
-                if (free(nx, y - 1, nz)) {
+                if (free(nx, y - 1, nz) && (depth >= PUDDLE || hole(nx, y, nz, depth))) {
                     best = dist;
                     bestDir = d;
                     break;
@@ -312,6 +379,17 @@ public final class VoxelGrid {
             }
         }
         if (bestDir != null) swap(x, y, z, x + bestDir[0], y, z + bestDir[1]);
+    }
+
+    /** Os pixels y-1 até y-n da coluna estão livres? */
+    private boolean deep(int x, int y, int z, int n) {
+        for (int i = 1; i <= n; i++) if (!free(x, y - i, z)) return false;
+        return true;
+    }
+
+    /** A coluna vizinha desce abaixo do chão daqui (buraco ou borda de verdade)? */
+    private boolean hole(int x, int y, int z, int depth) {
+        return deep(x, y, z, depth + 1);
     }
 
     /**
@@ -411,6 +489,7 @@ public final class VoxelGrid {
             Cell c = it.next();
             if (Math.abs(c.x - bx) <= radius && Math.abs(c.y - by) <= radius && Math.abs(c.z - bz) <= radius) {
                 removed += c.count;
+                sources.remove(key(c.x, c.y, c.z));
                 dirty.add(key(c.x, c.y, c.z));
                 it.remove();
             }
