@@ -130,6 +130,7 @@ public final class JellyRenderer {
         for (Box b : boxes) {
             double x = b.x / 16.0, y = b.y / 16.0, z = b.z / 16.0;
             if (camera.distanceToSqr(x, y, z) > 64 * 64) continue;
+            if (!Visibility.visible(context.world(), BlockPos.containing(x + b.w / 32.0, y + b.h / 32.0, z + b.d / 32.0), camera)) continue;
             Spring s = SPRINGS.get(key(b));
             float squash = s == null ? 0 : s.previous + (s.s - s.previous) * partial;
             int light = LevelRenderer.getLightColor(context.world(), BlockPos.containing(x, y + b.h / 16.0, z));

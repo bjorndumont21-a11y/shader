@@ -72,8 +72,16 @@ public final class VoxelGrid {
         return (y << 8) | (z << 4) | x;
     }
 
+    private Cell last;
+    /** Tempo máximo de simulação por tick (0 = sem limite). O que sobrar continua no próximo. */
+    public long budgetNanos;
+
     public Cell cell(int bx, int by, int bz) {
-        return cells.get(key(bx, by, bz));
+        Cell c = last;
+        if (c != null && c.x == bx && c.y == by && c.z == bz) return c;
+        c = cells.get(key(bx, by, bz));
+        if (c != null) last = c;
+        return c;
     }
 
     private Cell create(int bx, int by, int bz) {
@@ -145,7 +153,10 @@ public final class VoxelGrid {
 
     // ------------------------------------------------------------------ simulação
 
+    private int limit = MAX_CELLS_PER_TICK;
+
     public void tick(long time) {
+        long started = System.nanoTime();
         clearCaches();
         splashes.clear();
         if (time % 5 == 0) checkNeighbours();
@@ -154,9 +165,9 @@ public final class VoxelGrid {
         List<Cell> active = new ArrayList<>();
         for (Cell c : cells.values()) if (c.awake) active.add(c);
         // Se houver blocos demais, sorteia quais rodam neste tick; o resto continua acordado.
-        if (active.size() > MAX_CELLS_PER_TICK) {
+        if (active.size() > limit) {
             Collections.shuffle(active, random);
-            active = new ArrayList<>(active.subList(0, MAX_CELLS_PER_TICK));
+            active = new ArrayList<>(active.subList(0, limit));
         }
         active.sort(Comparator.comparingInt(c -> c.y));
         for (Cell c : active) c.awake = false;
@@ -171,6 +182,11 @@ public final class VoxelGrid {
             for (Cell c : active) simulate(c, time, step);
         }
         finishChanges();
+        if (budgetNanos > 0) { // ajusta quantos blocos rodam por tick conforme o tempo gasto
+            long spent = System.nanoTime() - started;
+            if (spent > budgetNanos) limit = Math.max(6, limit * 2 / 3);
+            else if (spent < budgetNanos / 2) limit = Math.min(MAX_CELLS_PER_TICK, limit + 4);
+        }
     }
 
     /** Cria a fonte, ou desliga se já existe uma igual ali. Retorna false se não couber. */
@@ -295,6 +311,7 @@ public final class VoxelGrid {
         }
         touched.clear();
         cells.values().removeIf(c -> c.count == 0);
+        last = null;
     }
 
     /** Se um bloco vizinho foi quebrado ou colocado, o líquido parado precisa acordar. */
@@ -321,6 +338,12 @@ public final class VoxelGrid {
         for (int i = 0; i < 4096; i++) { // índice cresce com y: processa de baixo para cima
             byte m = c.v[i];
             if (m == Mat.AIR || m == Mat.SLIME || (c.moved[i >> 6] & (1L << (i & 63))) != 0) continue;
+            // Depois dos primeiros passos só areia e cascalho ainda se mexem.
+            if (step >= 2 && m != Mat.SAND && m != Mat.GRAVEL && m != Mat.RED_SAND) continue;
+            if (m != Mat.LAVA && boxedIn(c, i)) {
+                c.age[i] = 0;
+                continue;
+            }
             int x = ox + (i & 15), y = oy + (i >> 8), z = oz + ((i >> 4) & 15);
             if (m == Mat.LAVA && touchesWater(x, y, z)) {
                 put(c, i, Mat.STONE);
@@ -366,6 +389,15 @@ public final class VoxelGrid {
             splashes.add(new double[]{(x + 0.5) / 16, (y - d) / 16.0, (z + 0.5) / 16, m});
         }
         return true;
+    }
+
+    /** Cercado por baixo e pelos quatro lados dentro do mesmo bloco: não tem para onde ir. */
+    private static boolean boxedIn(Cell c, int i) {
+        int x = i & 15, z = (i >> 4) & 15;
+        if (i < 256 || x == 0 || x == 15 || z == 0 || z == 15) return false;
+        byte below = c.v[i - 256];
+        if (below == Mat.AIR || (Mat.isLiquid(below) && !Mat.isLiquid(c.v[i]))) return false;
+        return c.v[i - 1] != Mat.AIR && c.v[i + 1] != Mat.AIR && c.v[i - 16] != Mat.AIR && c.v[i + 16] != Mat.AIR;
     }
 
     private boolean touchesWater(int x, int y, int z) {
@@ -544,6 +576,7 @@ public final class VoxelGrid {
                 sources.remove(key(c.x, c.y, c.z));
                 dirty.add(key(c.x, c.y, c.z));
                 it.remove();
+                last = null;
             }
         }
         return removed;

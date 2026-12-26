@@ -21,9 +21,14 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 /** Desenha os micro-voxels com VertexConsumer comum: sem compute shader, sem SSBO. */
 public final class MicroRenderer {
     private static final double MAX_DIST_SQ = 64 * 64;
+    private static final int REBUILDS_PER_FRAME = 4;
     private static final String[] TEXTURES =
             {null, "water_still", "lava_still", "sand", "gravel", "snow", "stone", "slime_block", "red_sand"};
 
@@ -42,22 +47,43 @@ public final class MicroRenderer {
 
         Vec3 camera = context.camera().getPosition();
         double time = (level.getGameTime() % 24000) + context.tickCounter().getGameTimeDeltaPartialTick(false);
+        // Decide o que dá para ver (revisto a cada 4 ticks) e refaz poucas malhas por quadro.
+        long now = level.getGameTime();
+        List<ClientCells.Cell> shown = new ArrayList<>();
+        int checks = 0;
+        for (ClientCells.Cell cell : ClientCells.CELLS.values()) {
+            BlockPos p = cell.pos;
+            if (camera.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) > MAX_DIST_SQ) continue;
+            if (context.frustum() != null && !context.frustum().isVisible(new AABB(p))) continue;
+            if ((cell.checkedAt == Long.MIN_VALUE || now - cell.checkedAt >= 4) && checks++ < 48) {
+                cell.visible = Visibility.visible(level, p, camera);
+                cell.checkedAt = now;
+            }
+            if (cell.visible) shown.add(cell);
+        }
+        shown.sort(Comparator.comparingDouble(c -> c.pos.distToCenterSqr(camera.x, camera.y, camera.z)));
+        int rebuilt = 0;
+        for (ClientCells.Cell cell : shown) {
+            if (!cell.stale || rebuilt >= REBUILDS_PER_FRAME) continue;
+            cell.mesh = GreedyMesher.mesh((x, y, z) -> {
+                byte m = sample(level, cell, x, y, z);
+                return m == Mat.SLIME ? Mat.AIR : m; // o slime é desenhado como geleia
+            }, true);
+            cell.stale = false;
+            rebuilt++;
+        }
+        TextureAtlasSprite[] sprites = new TextureAtlasSprite[TEXTURES.length];
+        for (int i = 1; i < TEXTURES.length; i++) sprites[i] = sprite(TEXTURES[i]);
+
         // Primeiro os sólidos, depois a água translúcida.
         for (int pass = 0; pass < 2; pass++) {
             RenderType type = pass == 0
                     ? RenderType.entitySolid(InventoryMenu.BLOCK_ATLAS)
                     : RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS);
             VertexConsumer out = consumers.getBuffer(type);
-            for (ClientCells.Cell cell : ClientCells.CELLS.values()) {
+            for (ClientCells.Cell cell : shown) {
+                if (cell.mesh == null) continue;
                 BlockPos p = cell.pos;
-                if (camera.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) > MAX_DIST_SQ) continue;
-                if (context.frustum() != null && !context.frustum().isVisible(new AABB(p))) continue;
-                if (cell.mesh == null) {
-                    cell.mesh = GreedyMesher.mesh((x, y, z) -> {
-                        byte m = sample(level, cell, x, y, z);
-                        return m == Mat.SLIME ? Mat.AIR : m; // o slime é desenhado como geleia
-                    }, true);
-                }
 
                 stack.pushPose();
                 stack.translate(p.getX() - camera.x, p.getY() - camera.y, p.getZ() - camera.z);
@@ -69,7 +95,7 @@ public final class MicroRenderer {
                     if (isWater) {
                         water(out, stack.last(), level, cell, time, q, water, light);
                     } else {
-                        emit(out, stack.last(), q, 0xFFFFFF, q.mat() == Mat.LAVA ? LightTexture.FULL_BRIGHT : light);
+                        emit(out, stack.last(), sprites[q.mat()], q, 0xFFFFFF, q.mat() == Mat.LAVA ? LightTexture.FULL_BRIGHT : light);
                     }
                 }
                 stack.popPose();
@@ -170,10 +196,9 @@ public final class MicroRenderer {
         return m;
     }
 
-    private static void emit(VertexConsumer out, PoseStack.Pose pose, GreedyMesher.Quad q, int color, int light) {
+    private static void emit(VertexConsumer out, PoseStack.Pose pose, TextureAtlasSprite sprite, GreedyMesher.Quad q, int color, int light) {
         int a = q.face() / 2, ua = (a + 1) % 3, va = (a + 2) % 3;
         boolean positive = q.face() % 2 == 1;
-        TextureAtlasSprite sprite = sprite(TEXTURES[q.mat()]);
 
         float plane = (q.slice() + (positive ? 1 : 0)) / 16f;
         int[][] corners = {{q.u(), q.v()}, {q.u() + q.w(), q.v()}, {q.u() + q.w(), q.v() + q.h()}, {q.u(), q.v() + q.h()}};

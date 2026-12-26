@@ -77,6 +77,7 @@ public class MicroWorld extends SavedData {
     public void tick(ServerLevel level) {
         if (paused || (grid.cells.isEmpty() && grid.sources.isEmpty())) return;
         NaturalBlocks.drain(level, this);
+        grid.budgetNanos = 8_000_000; // no máximo ~8 ms por tick, para não roubar FPS
         grid.tick(level.getGameTime());
         for (double[] p : grid.splashes) {
             level.sendParticles(p[3] == Mat.LAVA ? ParticleTypes.LAVA : ParticleTypes.SPLASH,
