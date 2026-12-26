@@ -361,7 +361,7 @@ public final class VoxelGrid {
         c.age[i] = 0;
         cell(x >> 4, (y - d) >> 4, z >> 4).age[index(x & 15, (y - d) & 15, z & 15)] = (byte) age;
         // Respingo quando um fio de líquido que caía bate em algo.
-        if (Mat.isLiquid(m) && splashes.size() < 12 && !free(x, y - d - 1, z)
+        if (Mat.isLiquid(m) && splashes.size() < 4 && !free(x, y - d - 1, z)
                 && get(x, y - d + 1, z) == Mat.AIR && random.nextInt(8) == 0) {
             splashes.add(new double[]{(x + 0.5) / 16, (y - d) / 16.0, (z + 0.5) / 16, m});
         }

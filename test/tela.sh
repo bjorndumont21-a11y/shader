@@ -28,21 +28,19 @@ usar() {
   sleep 1; shot "$1-a"
   sleep 8; shot "$1-b"
 }
-usar agua-chao minecraft:water_bucket 0 40
+usar geleia-chao minecraft:slime_block 0 35
 cmd pixelfluid clear 32
-usar fonte pixelphysics:infinite_water_bucket 0 40
-cmd pixelfluid clear 32
-cmd tp Teste 0.5 -60 0.5 0 40
+cmd fill -2 -60 4 2 -55 4 minecraft:stone
+cmd tp Teste 0.5 -60 0.5 0 -12
 cmd item replace entity Teste weapon.mainhand with minecraft:slime_block
-sleep 2
-cmd tp Teste 0.5 -58 0.5 0 40
-cmd setblock 0 -57 3 minecraft:stone
-cmd tp Teste 0.5 -58 0.5 0 -5
-sleep 2
+sleep 3
 xdotool mousemove 640 360 click 3
-sleep 0.3; shot geleia-caindo
-cmd tp Teste 0.5 -60 0.5 0 30
-sleep 6; shot geleia-parada
+sleep 0.25; shot queda-1
+sleep 0.3; shot queda-2
+sleep 0.4; shot queda-3
+sleep 5; shot queda-parada
+cmd pixelfluid clear 32
+usar agua-parede minecraft:water_bucket 0 -10
 cmd stop
 sleep 15
 pkill -f runClient; pkill -f KnotClient; true

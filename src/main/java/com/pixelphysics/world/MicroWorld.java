@@ -80,7 +80,7 @@ public class MicroWorld extends SavedData {
         grid.tick(level.getGameTime());
         for (double[] p : grid.splashes) {
             level.sendParticles(p[3] == Mat.LAVA ? ParticleTypes.LAVA : ParticleTypes.SPLASH,
-                    p[0], p[1] + 0.05, p[2], p[3] == Mat.LAVA ? 1 : 5, 0.08, 0.02, 0.08, 0.1);
+                    p[0], p[1] + 0.05, p[2], 1, 0.08, 0.02, 0.08, 0.1);
         }
         if (!grid.dirty.isEmpty()) setDirty();
     }
