@@ -1,0 +1,40 @@
+name: simponte
+on:
+  push:
+    branches: [main]
+    paths: ['simponte/**', '.github/workflows/simponte.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compilar:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.7'
+      - name: Compilar os dois mods
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/out
+          chmod +x gradlew
+          ./gradlew -p simponte build --no-daemon 2>&1 | tee /tmp/out/minecraft.log
+          cp simponte/build/libs/simponte-1.0.0.jar /tmp/out/
+          python -c "import py_compile; py_compile.compile('simponte/sims/simponte_sims.py', cfile='/tmp/pyc/simponte_sims.pyc', doraise=True)"
+          (cd /tmp/pyc && zip /tmp/out/simponte.ts4script simponte_sims.pyc)
+          python simponte/test/teste_sims.py /tmp/out/simponte.ts4script 2>&1 | tee /tmp/out/sims.log
+      - name: Publicar no ramo "simponte"
+        if: always()
+        run: |
+          cd /tmp/out
+          echo "$GITHUB_SHA" > commit.txt
+          git init -q -b simponte
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "Simponte $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" simponte

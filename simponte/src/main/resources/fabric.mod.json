@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "simponte",
+  "version": "1.0.0",
+  "name": "Simponte",
+  "description": "Envia sua posicao para o The Sims 4 pela rede local.",
+  "environment": "client",
+  "entrypoints": { "client": ["com.simponte.client.SimponteClient"] },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "1.21.1", "java": ">=21", "fabric-api": "*" }
+}
