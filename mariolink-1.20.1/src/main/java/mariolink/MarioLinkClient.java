@@ -86,7 +86,7 @@ public class MarioLinkClient implements ClientModInitializer {
             marioEntity = new RemotePlayer(world, new GameProfile(MARIO_UUID, "Mario"));
             marioEntity.moveTo(x, y, z, yaw, 0f);
             marioEntity.setId(-424242);
-            world.addEntity(-424242, marioEntity);
+            world.addPlayer(-424242, marioEntity);
         }
         marioEntity.moveTo(x, y, z, yaw, 0f);
         marioEntity.setYHeadRot(yaw);
