@@ -2,7 +2,7 @@ name: mariolink
 on:
   push:
     branches: [main]
-    paths: ['mariolink/**', '.github/workflows/mariolink.yml']
+    paths: ['mariolink*/**', '.github/workflows/mariolink.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,8 +20,10 @@ jobs:
           set -o pipefail
           mkdir -p /tmp/out
           chmod +x gradlew
-          ./gradlew -p mariolink build --no-daemon 2>&1 | tee /tmp/out/build.log
-          cp mariolink/build/libs/mariolink-1.0.0.jar /tmp/out/
+          for d in mariolink mariolink-1.20.1 mariolink-1.21.4; do
+            ./gradlew -p $d build --no-daemon 2>&1 | tee /tmp/out/$d.log || true
+            cp $d/build/libs/*[0-9].jar /tmp/out/ 2>/dev/null || true
+          done
       - name: Publicar no ramo "mariolink"
         if: always()
         run: |

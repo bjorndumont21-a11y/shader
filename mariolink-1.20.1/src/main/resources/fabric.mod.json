@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "mariolink",
+  "version": "${version}",
+  "name": "MarioLink",
+  "description": "Joga junto com quem esta no Super Mario 64 (app de celular).",
+  "environment": "client",
+  "entrypoints": { "client": ["mariolink.MarioLinkClient"] },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "1.20.1", "java": ">=17", "fabric-api": "*" }
+}
