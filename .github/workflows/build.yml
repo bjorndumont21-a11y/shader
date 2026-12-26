@@ -34,7 +34,12 @@ jobs:
              "setblock 0 99 0 minecraft:redstone_block" "setblock 12 99 0 minecraft:redstone_block" \
              "summon minecraft:pig 3 110 3" "pixelfluid toggle" "pixelfluid toggle"; do echo "$c"; sleep 3; done
            echo "setblock 0 99 0 minecraft:air"; echo "setblock 12 99 0 minecraft:air"; sleep 10
-           echo "pixelfluid clear 8"; sleep 3; echo stop) | timeout 400 ./gradlew runServer --no-daemon 2>&1 | tee server.log
+           echo "pixelfluid clear 32"; sleep 3
+           for c in "setblock 20 120 0 minecraft:stone" "setblock 20 121 0 minecraft:sand" "setblock 20 120 0 minecraft:air" \
+             "fill 24 119 -1 26 119 1 minecraft:stone" "setblock 25 120 0 minecraft:water"; do echo "$c"; sleep 4; done
+           sleep 8; echo "execute if block 20 121 0 minecraft:air run say AREIA_CONVERTIDA"
+           echo "execute if block 25 120 0 minecraft:air run say AGUA_CONVERTIDA"; sleep 3
+           echo "pixelfluid clear 40"; sleep 3; echo stop) | timeout 400 ./gradlew runServer --no-daemon 2>&1 | tee server.log
       - uses: actions/upload-artifact@v4
         if: success()
         with:

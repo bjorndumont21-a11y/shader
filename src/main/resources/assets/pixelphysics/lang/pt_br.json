@@ -10,5 +10,7 @@
   "item.pixelphysics.infinite_sand_bucket": "Balde de Areia Infinita",
   "item.pixelphysics.infinite_gravel_bucket": "Balde de Cascalho Infinito",
   "item.pixelphysics.infinite_snow_bucket": "Balde de Neve Infinita",
-  "item.pixelphysics.infinite_slime_bucket": "Balde de Slime Infinito"
+  "item.pixelphysics.infinite_slime_bucket": "Balde de Slime Infinito",
+  "commands.pixelphysics.natural_on": "Física no terreno do mundo: ligada",
+  "commands.pixelphysics.natural_off": "Física no terreno do mundo: desligada"
 }

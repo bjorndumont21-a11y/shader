@@ -94,6 +94,27 @@ public class CoreTest {
         while (g.get(0, 0, 0) == Mat.AIR && ticks < 500) g.tick(++ticks);
         check(ticks >= 36 && ticks <= 48, "queda de 16 m em " + ticks / 20.0 + " s");
 
+        // Angulo do monte: derrama areia/neve num ponto e mede altura / raio.
+        for (byte mat : new byte[]{Mat.SAND, Mat.GRAVEL, Mat.SNOW}) {
+            VoxelGrid h = new VoxelGrid();
+            h.solid = (x, y, z) -> y < 0;
+            for (int i = 0; i < 3; i++) {
+                h.pour(0, 2, 0, mat, 4096);
+                settle(h, 3000);
+            }
+            int[] top = new int[4];
+            int[] reach = new int[4];
+            int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            double sum = 0;
+            for (int d = 0; d < 4; d++) {
+                while (h.get(8, top[d], 8) != Mat.AIR) top[d]++;
+                while (h.get(8 + dirs[d][0] * reach[d], 0, 8 + dirs[d][1] * reach[d]) != Mat.AIR) reach[d]++;
+                sum += Math.toDegrees(Math.atan2(top[d], reach[d]));
+            }
+            double angle = sum / 4;
+            check(angle > 28 && angle < 43, "angulo do monte (material " + mat + "): " + Math.round(angle) + " graus");
+        }
+
         check(Easing.length(0, 16, 0, 48) == 0 && Easing.length(0, 16, 48, 48) == 16, "curva comeca e termina certo");
         check(Easing.visualLength(0, 16, 48, 48) == 16, "mola termina no alvo");
         byte[] data = new byte[4096];

@@ -2,7 +2,7 @@ package com.pixelphysics.core;
 
 /** Materiais de um micro-voxel. Um byte por voxel. */
 public final class Mat {
-    public static final byte AIR = 0, WATER = 1, LAVA = 2, SAND = 3, GRAVEL = 4, SNOW = 5, STONE = 6, SLIME = 7;
+    public static final byte AIR = 0, WATER = 1, LAVA = 2, SAND = 3, GRAVEL = 4, SNOW = 5, STONE = 6, SLIME = 7, RED_SAND = 8;
     /** Só para o mesher: vizinho é um bloco sólido do mundo. */
     public static final byte WORLD = 127;
 

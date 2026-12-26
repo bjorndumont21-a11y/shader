@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 public final class MicroRenderer {
     private static final double MAX_DIST_SQ = 64 * 64;
     private static final String[] TEXTURES =
-            {null, "water_still", "lava_still", "sand", "gravel", "snow", "stone", "slime_block"};
+            {null, "water_still", "lava_still", "sand", "gravel", "snow", "stone", "slime_block", "red_sand"};
 
     private MicroRenderer() {}
 

@@ -76,6 +76,7 @@ public class MicroWorld extends SavedData {
 
     public void tick(ServerLevel level) {
         if (paused || grid.cells.isEmpty()) return;
+        NaturalBlocks.drain(level, this);
         grid.tick(level.getGameTime());
         for (double[] p : grid.splashes) {
             level.sendParticles(p[3] == Mat.LAVA ? ParticleTypes.LAVA : ParticleTypes.SPLASH,

@@ -3,7 +3,9 @@
   "package": "com.pixelphysics.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "EntityCollisionMixin"
+    "EntityCollisionMixin",
+    "FallingBlockMixin",
+    "FlowingFluidMixin"
   ],
   "injectors": {
     "defaultRequire": 1

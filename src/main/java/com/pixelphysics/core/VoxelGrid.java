@@ -38,6 +38,8 @@ public final class VoxelGrid {
     private static final int SUBSTEPS = 8;
     /** 9,8 m/s² com 1 bloco = 1 m: em pixels por tick ao quadrado. */
     private static final double GRAVITY = 9.8 * 16 / (20 * 20);
+    /** Fração (em 16 avos) das posições com a regra de achatamento, por material. */
+    static final int SAND_SHARE = 5, GRAVEL_SHARE = 4, SNOW_SHARE = 3;
     private static final int MAX_CELLS_PER_TICK = 96;
     private static final int LOOK = 12;
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -274,12 +276,15 @@ public final class VoxelGrid {
         for (int n = 0; n < 4; n++) {
             int[] d = SIDES[(r + n) & 3];
             int nx = x + d[0], nz = z + d[1];
-            if (free(nx, y, nz) && free(nx, y - 1, nz) && ((m != Mat.SNOW && m != Mat.SLIME) || free(nx, y - 2, nz))) {
+            if (free(nx, y, nz) && free(nx, y - 1, nz) && (m != Mat.SLIME || free(nx, y - 2, nz))) {
                 swap(x, y, z, nx, y - 1, nz);
                 return;
             }
         }
-        if (!liquid) return;
+        if (!liquid) {
+            if (m != Mat.SLIME) flatten(x, y, z, m, r);
+            return;
+        }
 
         // Pressão: líquido com líquido em cima é empurrado para o lado.
         if (Mat.isLiquid(get(x, y + 1, z))) {
@@ -307,6 +312,23 @@ public final class VoxelGrid {
             }
         }
         if (bestDir != null) swap(x, y, z, x + bestDir[0], y, z + bestDir[1]);
+    }
+
+    /**
+     * Ângulo de repouso. A regra diagonal sozinha dá montes de 45°. Em parte das posições o grão
+     * também anda quando o degrau está 2 pixels adiante, o que achata o monte até o ângulo real.
+     */
+    private void flatten(int x, int y, int z, byte m, int r) {
+        int share = m == Mat.SNOW ? SNOW_SHARE : m == Mat.GRAVEL ? GRAVEL_SHARE : SAND_SHARE;
+        if (((x * 7 + z * 13 + y * 5) & 15) >= share) return;
+        for (int n = 0; n < 4; n++) {
+            int[] d = SIDES[(r + n) & 3];
+            int nx = x + d[0], nz = z + d[1], fx = x + 2 * d[0], fz = z + 2 * d[1];
+            if (free(nx, y, nz) && free(fx, y, fz) && free(fx, y - 1, fz)) {
+                swap(x, y, z, nx, y, nz);
+                return;
+            }
+        }
     }
 
     private void swap(int ax, int ay, int az, int bx, int by, int bz) {

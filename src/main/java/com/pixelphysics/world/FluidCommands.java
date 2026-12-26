@@ -23,6 +23,14 @@ public final class FluidCommands {
                                                     () -> Component.translatable("commands.pixelphysics.clear", n), true);
                                             return n;
                                         })))
+                        .then(Commands.literal("natural")
+                                .executes(ctx -> {
+                                    NaturalBlocks.enabled = !NaturalBlocks.enabled;
+                                    String key = NaturalBlocks.enabled
+                                            ? "commands.pixelphysics.natural_on" : "commands.pixelphysics.natural_off";
+                                    ctx.getSource().sendSuccess(() -> Component.translatable(key), true);
+                                    return 1;
+                                }))
                         .then(Commands.literal("toggle")
                                 .executes(ctx -> {
                                     MicroWorld.paused = !MicroWorld.paused;

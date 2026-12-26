@@ -10,5 +10,7 @@
   "item.pixelphysics.infinite_sand_bucket": "Infinite Sand Bucket",
   "item.pixelphysics.infinite_gravel_bucket": "Infinite Gravel Bucket",
   "item.pixelphysics.infinite_snow_bucket": "Infinite Snow Bucket",
-  "item.pixelphysics.infinite_slime_bucket": "Infinite Slime Bucket"
+  "item.pixelphysics.infinite_slime_bucket": "Infinite Slime Bucket",
+  "commands.pixelphysics.natural_on": "World terrain physics: on",
+  "commands.pixelphysics.natural_off": "World terrain physics: off"
 }

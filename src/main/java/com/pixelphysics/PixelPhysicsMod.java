@@ -23,6 +23,7 @@ public class PixelPhysicsMod implements ModInitializer {
         Payloads.register();
         WorldInteractions.register();
         FluidCommands.register();
+        com.pixelphysics.world.NaturalBlocks.register();
         ServerTickEvents.END_WORLD_TICK.register(level -> {
             MicroWorld world = MicroWorld.get(level);
             world.tick(level);
