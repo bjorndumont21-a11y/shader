@@ -4,7 +4,7 @@ plugins {
 
 version = project.mod_version
 group = project.maven_group
-base { archivesName = 'aguareal' }
+base { archivesName = 'pixelphysics' }
 
 repositories {
     maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }

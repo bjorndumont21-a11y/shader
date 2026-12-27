@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "aguareal",
+  "version": "${version}",
+  "name": "Água Real",
+  "description": "Água e lava com volume finito: caem, escorrem, nivelam e não se multiplicam.",
+  "environment": "*",
+  "mixins": ["aguareal.mixins.json"],
+  "entrypoints": {
+    "client": ["aguareal.client.AguaRealClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

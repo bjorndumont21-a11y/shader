@@ -1,0 +1,16 @@
+{
+  "block.pixelphysics.stretch_piston": "Pistão Elástico",
+  "block.pixelphysics.sticky_stretch_piston": "Pistão Elástico Grudento",
+  "block.pixelphysics.piston_filler": "Haste de Pistão",
+  "commands.pixelphysics.clear": "Removidos %s micro-pixels",
+  "commands.pixelphysics.paused": "Simulação pausada",
+  "commands.pixelphysics.resumed": "Simulação retomada",
+  "item.pixelphysics.infinite_water_bucket": "Balde de Água Infinita",
+  "item.pixelphysics.infinite_lava_bucket": "Balde de Lava Infinita",
+  "item.pixelphysics.infinite_sand_bucket": "Balde de Areia Infinita",
+  "item.pixelphysics.infinite_gravel_bucket": "Balde de Cascalho Infinito",
+  "item.pixelphysics.infinite_snow_bucket": "Balde de Neve Infinita",
+  "item.pixelphysics.infinite_slime_bucket": "Balde de Slime Infinito",
+  "commands.pixelphysics.natural_on": "Física no terreno do mundo: ligada",
+  "commands.pixelphysics.natural_off": "Física no terreno do mundo: desligada"
+}

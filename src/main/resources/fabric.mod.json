@@ -1,13 +1,18 @@
 {
   "schemaVersion": 1,
-  "id": "aguareal",
+  "id": "pixelphysics",
   "version": "${version}",
-  "name": "Água Real",
-  "description": "Água e lava com volume finito: caem, escorrem, nivelam e não se multiplicam.",
+  "name": "PixelPhysics & StretchPistons",
+  "description": "Água, lava, areia e neve em micro-pixels, e pistões que esticam.",
   "environment": "*",
-  "mixins": ["aguareal.mixins.json"],
+  "mixins": ["pixelphysics.mixins.json"],
   "entrypoints": {
-    "client": ["aguareal.client.AguaRealClient"]
+    "main": [
+      "com.pixelphysics.PixelPhysicsMod"
+    ],
+    "client": [
+      "com.pixelphysics.client.PixelPhysicsClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.16.0",

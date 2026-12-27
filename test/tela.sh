@@ -19,35 +19,46 @@ cmd op Teste
 cmd gamemode creative Teste
 cmd time set noon
 cmd gamerule doDaylightCycle false
-foto() { cmd tp Teste $2 $3 $4 $5 $6; sleep ${7:-3}; shot "$1"; }
-cmd gamemode spectator Teste
-# balde no chao plano
-cmd setblock 0 -60 6 minecraft:water
-foto chao 0.5 -56 0.5 0 40 8
-# agua descendo uma escada de pedra
-cmd fill 20 -60 4 24 -56 4 minecraft:stone
-cmd fill 20 -60 5 24 -57 5 minecraft:stone
-cmd fill 20 -60 6 24 -58 6 minecraft:stone
-cmd fill 20 -60 7 24 -59 7 minecraft:stone
-cmd fill 21 -55 4 23 -53 4 minecraft:water
-foto escada-caindo 22.5 -54 13.5 180 25 1
-foto escada-depois 22.5 -54 13.5 180 25 20
-# piscina cavada e lava
-cmd fill 40 -60 4 46 -59 10 minecraft:glass hollow
-cmd fill 41 -60 5 45 -59 9 minecraft:air
-cmd fill 41 -59 5 43 -55 7 minecraft:water
-foto piscina 43.5 -54 -1.5 0 30 25
-# poça de perto e porco na água
-cmd setblock 80 -60 6 minecraft:water
-cmd setblock 81 -60 6 minecraft:water
-foto perto 81 -59 2.5 0 35 8
-cmd fill 90 -60 4 96 -60 10 minecraft:stone hollow
-cmd fill 90 -60 4 96 -60 10 minecraft:stone
-cmd fill 91 -60 5 95 -60 9 minecraft:water
-cmd summon minecraft:pig 93 -59 7
-foto tanque 93.5 -56 1.5 0 40 6
-cmd setblock 60 -57 6 minecraft:lava
-foto lava 60.5 -56 0.5 0 35 25
+# $1 nome, $2 item, $3 yaw, $4 pitch
+usar() {
+  cmd tp Teste 0.5 -60 0.5 $3 $4
+  cmd item replace entity Teste weapon.mainhand with $2
+  sleep 3
+  xdotool mousemove 640 360 click 3
+  sleep 1; shot "$1-a"
+  sleep 8; shot "$1-b"
+}
+usar agua-chao minecraft:water_bucket 0 40
+cmd pixelfluid clear 32
+usar slime-chao minecraft:slime_block 0 40
+cmd pixelfluid clear 32
+cmd fill -2 -60 4 2 -55 4 minecraft:stone
+usar agua-parede minecraft:water_bucket 0 -10
+usar slime-parede minecraft:slime_block 0 -10
+cmd pixelfluid clear 32
+usar infinito pixelphysics:infinite_slime_bucket 0 40
+cmd pixelfluid clear 32
+usar fonte pixelphysics:infinite_water_bucket 0 -5
+# piscina 3x3 para nadar
+cmd pixelfluid clear 40
+cmd fill 8 -60 8 12 -58 12 minecraft:glass hollow
+cmd fill 9 -60 9 11 -58 11 minecraft:air
+cmd fill 9 -61 9 11 -61 11 minecraft:stone
+cmd tp Teste 10.5 -55 5.5 0 35
+cmd item replace entity Teste weapon.mainhand with pixelphysics:infinite_water_bucket
+sleep 2
+cmd setblock 10 -58 10 minecraft:air
+cmd tp Teste 10.5 -57 8.9 0 55
+sleep 2
+xdotool mousemove 640 360 click 3
+sleep 30
+shot piscina
+cmd tp Teste 10.5 -59 9.5 0 0
+sleep 6
+shot mergulho
+cmd data get entity Teste Pos
+xdotool keydown space; sleep 1; cmd data get entity Teste Pos; xdotool keyup space
+shot subindo
 sleep 2
 cmd stop
 sleep 15

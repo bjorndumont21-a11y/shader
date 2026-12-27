@@ -1,0 +1,16 @@
+{
+  "block.pixelphysics.stretch_piston": "Stretch Piston",
+  "block.pixelphysics.sticky_stretch_piston": "Sticky Stretch Piston",
+  "block.pixelphysics.piston_filler": "Piston Rod",
+  "commands.pixelphysics.clear": "Removed %s micro-pixels",
+  "commands.pixelphysics.paused": "Simulation paused",
+  "commands.pixelphysics.resumed": "Simulation resumed",
+  "item.pixelphysics.infinite_water_bucket": "Infinite Water Bucket",
+  "item.pixelphysics.infinite_lava_bucket": "Infinite Lava Bucket",
+  "item.pixelphysics.infinite_sand_bucket": "Infinite Sand Bucket",
+  "item.pixelphysics.infinite_gravel_bucket": "Infinite Gravel Bucket",
+  "item.pixelphysics.infinite_snow_bucket": "Infinite Snow Bucket",
+  "item.pixelphysics.infinite_slime_bucket": "Infinite Slime Bucket",
+  "commands.pixelphysics.natural_on": "World terrain physics: on",
+  "commands.pixelphysics.natural_off": "World terrain physics: off"
+}
