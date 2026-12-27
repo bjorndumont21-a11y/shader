@@ -85,7 +85,7 @@ public final class SmoothWater implements FluidRenderHandler {
                 if (hasBottom) {
                     for (int k = 3; k >= 0; k--) {
                         vertex(out, ox + q[k][0], oy + 0.001f, oz + q[k][2],
-                                top.getU(q[k][0]), top.getV(q[k][2]), color, 0.7f, light, -1);
+                                top.getU(q[k][0] / 4), top.getV(q[k][2] / 4), color, 0.7f, light, -1);
                     }
                 }
             }
@@ -141,7 +141,9 @@ public final class SmoothWater implements FluidRenderHandler {
         double wx = pos.getX() + q[0], wz = pos.getZ() + q[2];
         float ripple = (float) (Math.sin(wx * 2.1 + wz * 0.8) + Math.sin(wz * 2.7 - wx * 1.3)) * 0.008f;
         float y = q[1] > 0.99f ? q[1] : Math.max(0.01f, q[1] + ripple * Math.min(1, q[1] * 3));
-        vertex(out, ox + q[0], oy + y, oz + q[2], sprite.getU(u), sprite.getV(v), color, shade, light, 1);
+        // A textura cobre 4x4 blocos, para não repetir em cada bloco.
+        float tu = ((pos.getX() & 3) + u) / 4, tv = ((pos.getZ() & 3) + v) / 4;
+        vertex(out, ox + q[0], oy + y, oz + q[2], sprite.getU(tu), sprite.getV(tv), color, shade, light, 1);
     }
 
     private static void side(VertexConsumer out, int ox, int oy, int oz, float[] a, float[] b,
