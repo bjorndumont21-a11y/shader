@@ -1,0 +1,138 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+Fabric Loom: 1.8.13
+
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :generateLog4jConfig
+> Task :generateRemapClasspath
+> Task :generateDLIConfig
+> Task :configureLaunch
+
+> Task :runServer
+[18:11:13] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.1 with Fabric Loader 0.16.9
+[18:11:13] [main/INFO] (FabricLoader) Loading 43 mods:
+	- aguareal 1.1.1
+	- fabric-api 0.110.0+1.21.1
+	- fabric-api-base 0.4.42+6573ed8c19
+	- fabric-api-lookup-api-v1 1.6.70+b559734419
+	- fabric-biome-api-v1 13.0.30+be1ed2d719
+	- fabric-block-api-v1 1.0.22+0af3f5a719
+	- fabric-block-view-api-v2 1.0.10+6573ed8c19
+	- fabric-command-api-v1 1.2.49+f71b366f19
+	- fabric-command-api-v2 2.2.28+6ced4dd919
+	- fabric-commands-v0 0.2.66+df3654b319
+	- fabric-content-registries-v0 8.0.18+b559734419
+	- fabric-convention-tags-v1 2.1.2+7f945d5b19
+	- fabric-convention-tags-v2 2.9.2+e60e56d419
+	- fabric-crash-report-info-v1 0.2.29+0af3f5a719
+	- fabric-data-attachment-api-v1 1.4.0+da19b51a19
+	- fabric-data-generation-api-v1 20.2.24+16c4ae2519
+	- fabric-dimensions-v1 4.0.0+6fc22b9919
+	- fabric-entity-events-v1 1.7.0+2122d82819
+	- fabric-events-interaction-v0 0.7.13+ba9dae0619
+	- fabric-game-rule-api-v1 1.0.53+6ced4dd919
+	- fabric-gametest-api-v1 2.0.5+6fc22b9919
+	- fabric-item-api-v1 11.1.1+d5debaed19
+	- fabric-item-group-api-v1 4.1.6+6823f7cd19
+	- fabric-lifecycle-events-v1 2.5.0+01d9a51c19
+	- fabric-loot-api-v2 3.0.15+3f89f5a519
+	- fabric-loot-api-v3 1.0.3+3f89f5a519
+	- fabric-message-api-v1 6.0.13+6573ed8c19
+	- fabric-networking-api-v1 4.3.0+c7469b2119
+	- fabric-object-builder-api-v1 15.2.1+40875a9319
+	- fabric-particles-v1 4.0.2+6573ed8c19
+	- fabric-recipe-api-v1 5.0.13+6508971219
+	- fabric-registry-sync-v0 5.2.0+34f5d91419
+	- fabric-rendering-data-attachment-v1 0.3.48+73761d2e19
+	- fabric-rendering-fluids-v1 3.1.6+1daea21519
+	- fabric-resource-conditions-api-v1 4.3.0+8dc279b119
+	- fabric-resource-loader-v0 1.3.1+5b5275af19
+	- fabric-screen-handler-api-v1 1.3.88+b559734419
+	- fabric-transfer-api-v1 5.4.2+95bead5f19
+	- fabric-transitive-access-wideners-v1 6.2.0+45b9699719
+	- fabricloader 0.16.9
+	- java 21
+	- minecraft 1.21.1
+	- mixinextras 0.4.1
+[18:11:13] [main/INFO] (FabricLoader/Mixin) SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/6a12aacc794f1078458433116e9ed42c1cc98096/sponge-mixin-0.15.4+mixin.0.8.7.jar Service=Knot/Fabric Env=SERVER
+[18:11:13] [main/INFO] (FabricLoader/Mixin) Loaded Fabric development mappings for mixin remapper!
+[18:11:13] [main/INFO] (FabricLoader/Mixin) Compatibility level set to JAVA_17
+[18:11:13] [main/INFO] (FabricLoader/Mixin) Compatibility level set to JAVA_21
+[18:11:14] [main/INFO] (FabricLoader/MixinExtras|Service) Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.4.1).
+[18:11:22] [main/INFO] (Minecraft) Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[18:11:23] [main/INFO] (Minecraft) No existing world data, creating new world
+[18:11:23] [main/ERROR] (Minecraft) No key layers in MapLike[{}]
+[18:11:23] [main/INFO] (Minecraft) Loaded 1290 recipes
+[18:11:24] [main/INFO] (Minecraft) Loaded 1399 advancements
+[18:11:24] [main/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 64 new biomes in 1.377 ms
+[18:11:24] [Server thread/INFO] (Minecraft) Starting minecraft server version 1.21.1
+[18:11:24] [Server thread/INFO] (Minecraft) Loading properties
+[18:11:24] [Server thread/INFO] (Minecraft) Default game type: CREATIVE
+[18:11:24] [Server thread/INFO] (Minecraft) Generating keypair
+[18:11:24] [Server thread/INFO] (Minecraft) Starting Minecraft server on *:25565
+[18:11:24] [Server thread/INFO] (Minecraft) Using epoll channel type
+[18:11:24] [Server thread/WARN] (Minecraft) **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[18:11:24] [Server thread/WARN] (Minecraft) The server will make no attempt to authenticate usernames. Beware.
+[18:11:24] [Server thread/WARN] (Minecraft) While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[18:11:24] [Server thread/WARN] (Minecraft) To change this, set "online-mode" to "true" in the server.properties file.
+[18:11:24] [Server thread/INFO] (Minecraft) Preparing level "world"
+[18:11:25] [Server thread/INFO] (Minecraft) Preparing start region for dimension minecraft:overworld
+[18:11:25] [Worker-Main-3/INFO] (Minecraft) Preparing spawn area: 2%
+[18:11:25] [Worker-Main-3/INFO] (Minecraft) Preparing spawn area: 51%
+[18:11:25] [Server thread/INFO] (Minecraft) Time elapsed: 536 ms
+[18:11:25] [Server thread/INFO] (Minecraft) Done (1.080s)! For help, type "help"
+[18:12:01] [Server thread/INFO] (Minecraft) Teste[/127.0.0.1:53706] logged in with entity id 1 at (5.5, -60.0, 10.5)
+[18:12:01] [Server thread/INFO] (Minecraft) Teste joined the game
+[18:12:34] [Server thread/INFO] (Minecraft) Made Teste a server operator
+[18:12:36] [Server thread/INFO] (Minecraft) Set the time to 6000
+[18:12:37] [Server thread/INFO] (Minecraft) Gamerule doDaylightCycle is now set to: false
+[18:12:38] [Server thread/INFO] (Minecraft) Set Teste's game mode to Spectator Mode
+[18:12:39] [Server thread/INFO] (Minecraft) Changed the block at 0, -60, 6
+[18:12:40] [Server thread/INFO] (Minecraft) Teleported Teste to 0.500000, -56.000000, 0.500000
+[18:12:40] [Server thread/WARN] (Minecraft) Teste moved too quickly! -5.0,4.0,-10.0
+[18:12:49] [Server thread/INFO] (Minecraft) Successfully filled 25 block(s)
+[18:12:50] [Server thread/INFO] (Minecraft) Successfully filled 20 block(s)
+[18:12:51] [Server thread/INFO] (Minecraft) Successfully filled 15 block(s)
+[18:12:52] [Server thread/INFO] (Minecraft) Successfully filled 10 block(s)
+[18:12:53] [Server thread/INFO] (Minecraft) Successfully filled 9 block(s)
+[18:12:54] [Server thread/INFO] (Minecraft) Teleported Teste to 22.500000, -54.000000, 13.500000
+[18:12:54] [Server thread/WARN] (Minecraft) Teste moved too quickly! 22.0,2.0,13.0
+[18:12:56] [Server thread/INFO] (Minecraft) Teleported Teste to 22.500000, -54.000000, 13.500000
+[18:13:18] [Server thread/INFO] (Minecraft) Successfully filled 98 block(s)
+[18:13:19] [Server thread/INFO] (Minecraft) Successfully filled 50 block(s)
+[18:13:20] [Server thread/INFO] (Minecraft) Successfully filled 45 block(s)
+[18:13:21] [Server thread/INFO] (Minecraft) Teleported Teste to 43.500000, -54.000000, -1.500000
+[18:13:21] [Server thread/WARN] (Minecraft) Teste moved too quickly! 21.0,0.0,-15.0
+[18:13:47] [Server thread/INFO] (Minecraft) Changed the block at 80, -60, 6
+[18:13:48] [Server thread/INFO] (Minecraft) Changed the block at 81, -60, 6
+[18:13:49] [Server thread/INFO] (Minecraft) Teleported Teste to 81.500000, -59.000000, 2.500000
+[18:13:49] [Server thread/WARN] (Minecraft) Teste moved too quickly! 38.0,-5.0,4.0
+[18:13:49] [Server thread/WARN] (Minecraft) Teste moved too quickly! 38.0,-5.0,4.0
+[18:13:59] [Server thread/INFO] (Minecraft) Successfully filled 49 block(s)
+[18:14:00] [Server thread/INFO] (Minecraft) No blocks were filled
+[18:14:01] [Server thread/INFO] (Minecraft) Successfully filled 25 block(s)
+[18:14:02] [Server thread/INFO] (Minecraft) Summoned new Pig
+[18:14:03] [Server thread/INFO] (Minecraft) Teleported Teste to 93.500000, -56.000000, 1.500000
+[18:14:03] [Server thread/WARN] (Minecraft) Teste moved too quickly! 12.0,3.0,-1.0
+[18:14:10] [Server thread/INFO] (Minecraft) Changed the block at 60, -57, 6
+[18:14:11] [Server thread/INFO] (Minecraft) Teleported Teste to 60.500000, -56.000000, 0.500000
+[18:14:11] [Server thread/WARN] (Minecraft) Teste moved too quickly! -33.0,0.0,-1.0
+[18:14:11] [Server thread/WARN] (Minecraft) Teste moved too quickly! -33.0,0.0,-1.0
+[18:14:39] [Server thread/INFO] (Minecraft) Stopping the server
+[18:14:39] [Server thread/INFO] (Minecraft) Stopping server
+[18:14:39] [Server thread/INFO] (Minecraft) Saving players
+[18:14:39] [Server thread/INFO] (Minecraft) Saving worlds
+[18:14:40] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[18:14:41] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[18:14:41] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[18:14:41] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (world): All chunks are saved
+[18:14:41] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[18:14:41] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[18:14:41] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+
+BUILD SUCCESSFUL in 3m 38s
+6 actionable tasks: 4 executed, 2 up-to-date
