@@ -29,21 +29,17 @@ jobs:
           mkdir -p run
           echo eula=true > run/eula.txt
           (sleep 100
-           for c in "forceload add -16 -16 32 16" "setblock 0 100 0 pixelphysics:sticky_stretch_piston[facing=east]" \
-             "setblock 6 100 0 minecraft:slime_block" "setblock 12 100 0 pixelphysics:sticky_stretch_piston[facing=west]" \
-             "setblock 0 99 0 minecraft:redstone_block" "setblock 12 99 0 minecraft:redstone_block" \
-             "summon minecraft:pig 3 110 3" "pixelfluid toggle" "pixelfluid toggle"; do echo "$c"; sleep 3; done
-           echo "setblock 0 99 0 minecraft:air"; echo "setblock 12 99 0 minecraft:air"; sleep 10
-           echo "pixelfluid clear 32"; sleep 3
-           for c in "setblock 20 120 0 minecraft:stone" "setblock 20 121 0 minecraft:sand" "setblock 20 120 0 minecraft:air" \
-             "fill 24 119 -1 26 119 1 minecraft:stone" "setblock 25 120 0 minecraft:water"; do echo "$c"; sleep 4; done
-           sleep 8; echo "execute if block 20 121 0 minecraft:air run say AREIA_CONVERTIDA"
-           echo "execute if block 25 120 0 minecraft:air run say AGUA_CONVERTIDA"; sleep 3
-           echo "pixelfluid clear 40"; sleep 3; echo stop) | timeout 400 ./gradlew runServer --no-daemon 2>&1 | tee server.log
+           for c in "forceload add -16 -16 48 16" "fill 18 119 -6 30 119 6 minecraft:stone" "setblock 24 120 0 minecraft:water" \
+             "fill 36 119 -3 42 119 3 minecraft:stone" "setblock 39 123 0 minecraft:lava"; do echo "$c"; sleep 4; done
+           sleep 20
+           echo "execute unless block 24 120 0 minecraft:water[level=0] run say AGUA_ESCORREU"
+           echo "execute if block 25 120 0 minecraft:water run say VIZINHO_COM_AGUA"
+           echo "execute if block 39 123 0 minecraft:air run say LAVA_CAIU"
+           sleep 3; echo stop) | timeout 400 ./gradlew runServer --no-daemon 2>&1 | tee server.log
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: pixelphysics-jar
+          name: aguareal-jar
           path: build/libs/*.jar
       - name: Publicar resultado no ramo "resultado"
         if: always()

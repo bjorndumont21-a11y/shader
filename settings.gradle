@@ -5,4 +5,4 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-rootProject.name = 'pixelphysics'
+rootProject.name = 'aguareal'
