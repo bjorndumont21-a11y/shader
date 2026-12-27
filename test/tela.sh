@@ -37,6 +37,15 @@ cmd fill 40 -60 4 46 -59 10 minecraft:glass hollow
 cmd fill 41 -60 5 45 -59 9 minecraft:air
 cmd fill 41 -59 5 43 -55 7 minecraft:water
 foto piscina 43.5 -54 -1.5 0 30 25
+# poça de perto e porco na água
+cmd setblock 80 -60 6 minecraft:water
+cmd setblock 81 -60 6 minecraft:water
+foto perto 81 -59 2.5 0 35 8
+cmd fill 90 -60 4 96 -60 10 minecraft:stone hollow
+cmd fill 90 -60 4 96 -60 10 minecraft:stone
+cmd fill 91 -60 5 95 -60 9 minecraft:water
+cmd summon minecraft:pig 93 -59 7
+foto tanque 93.5 -56 1.5 0 40 6
 cmd setblock 60 -57 6 minecraft:lava
 foto lava 60.5 -56 0.5 0 35 25
 sleep 2
