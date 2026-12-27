@@ -131,7 +131,14 @@ public final class MicroRenderer {
         return n == 0 ? y : sum / n;
     }
 
-    /** Água: superfície lisa com ondinhas, mais escura no fundo, gotas em fio claro. */
+    /** Altura da onda (em blocos): três ondas cruzadas, para não parecer um padrão repetido. */
+    private static float wave(double x, double z, double time) {
+        return (float) (Math.sin(x * 2.3 + z * 0.9 + time * 0.11) * 0.55
+                + Math.sin(z * 4.1 - x * 1.7 + time * 0.17) * 0.30
+                + Math.sin((x + z) * 7.9 - time * 0.29) * 0.15) * 0.022f;
+    }
+
+    /** Água: ondas com brilho, clara no raso, escura no fundo, espuma na margem. */
     private static void water(VertexConsumer out, PoseStack.Pose pose, ClientLevel level, ClientCells.Cell cell,
                               double time, GreedyMesher.Quad q, int color, int light) {
         int a = q.face() / 2, ua = (a + 1) % 3, va = (a + 2) % 3;
@@ -148,8 +155,12 @@ public final class MicroRenderer {
 
         int depth = 0;
         while (depth < 10 && wet(level, cell, cellPos[0], cellPos[1] - depth - 1, cellPos[2])) depth++;
-        int alpha = q.mat() == Mat.WATER_DROP ? 170 : Math.min(255, 165 + depth * 9);
+        int alpha = q.mat() == Mat.WATER_DROP ? 150 : Math.min(225, 105 + depth * 13);
         int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+        float shade = 1 - depth * 0.032f; // quanto mais fundo, mais escura
+        r = (int) (r * shade);
+        g = (int) (g * shade);
+        b = (int) (b * shade);
         if (q.mat() == Mat.WATER_DROP) { // água caindo aerada fica esbranquiçada
             r = (r + 255) / 2;
             g = (g + 255) / 2;
@@ -164,23 +175,49 @@ public final class MicroRenderer {
             p[va] = c[1] / 16f;
             float tu = a == 0 ? p[2] : p[0];
             float tv = a == 1 ? p[2] : 1 - p[1];
+            float nx = normal[0], ny = normal[1], nz = normal[2];
+            int vr = r, vg = g, vb = b, va2 = alpha;
             if (q.mat() == Mat.WATER_TOP && Math.round(p[1] * 16) == cellPos[1] + 1) {
                 int px = Math.round(p[0] * 16), pz = Math.round(p[2] * 16);
                 double wx = cell.pos.getX() + p[0], wz = cell.pos.getZ() + p[2];
-                p[1] = surface(level, cell, px, cellPos[1] + 1, pz) / 16f
-                        + (float) (Math.sin(wx * 5 + time * 0.18) * Math.cos(wz * 4 - time * 0.13)) * 0.008f;
+                float amp = Math.min(1, depth / 4f); // poça rasa quase não ondula
+                p[1] = surface(level, cell, px, cellPos[1] + 1, pz) / 16f + wave(wx, wz, time) * amp;
+                // Normal inclinada pela onda (exagerada), para a luz brilhar nas cristas.
+                float sx = (wave(wx + 0.05, wz, time) - wave(wx - 0.05, wz, time)) * 60 * amp;
+                float sz = (wave(wx, wz + 0.05, time) - wave(wx, wz - 0.05, time)) * 60 * amp;
+                float len = (float) Math.sqrt(sx * sx + 1 + sz * sz);
+                nx = -sx / len;
+                ny = 1 / len;
+                nz = -sz / len;
+                if (shore(level, cell, px, cellPos[1], pz)) { // espuma onde a água encosta na margem
+                    vr = (r + 510) / 3;
+                    vg = (g + 510) / 3;
+                    vb = (b + 510) / 3;
+                    va2 = Math.min(255, alpha + 60);
+                }
             } else if (q.mat() == Mat.WATER_DROP) { // fio fino e alongado
                 p[0] = (cellPos[0] + 0.5f) / 16f + (p[0] - (cellPos[0] + 0.5f) / 16f) * 0.55f;
                 p[2] = (cellPos[2] + 0.5f) / 16f + (p[2] - (cellPos[2] + 0.5f) / 16f) * 0.55f;
                 p[1] = cellPos[1] / 16f + (p[1] - cellPos[1] / 16f) * 2.6f;
             }
             out.addVertex(pose.pose(), p[0], p[1], p[2])
-                    .setColor(r, g, b, alpha)
+                    .setColor(vr, vg, vb, va2)
                     .setUv(sprite.getU(clamp(tu)), sprite.getV(clamp(tv)))
                     .setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(light)
-                    .setNormal(pose, normal[0], normal[1], normal[2]);
+                    .setNormal(pose, nx, ny, nz);
         }
+    }
+
+    /** O canto (x, z) encosta em algo sólido? */
+    private static boolean shore(ClientLevel level, ClientCells.Cell cell, int x, int y, int z) {
+        for (int dx = -1; dx <= 0; dx++) {
+            for (int dz = -1; dz <= 0; dz++) {
+                byte m = sample(level, cell, Math.max(-16, Math.min(31, x + dx)), y, Math.max(-16, Math.min(31, z + dz)));
+                if (m != Mat.AIR && !Mat.isLiquid(m)) return true;
+            }
+        }
+        return false;
     }
 
     private static float clamp(float f) {

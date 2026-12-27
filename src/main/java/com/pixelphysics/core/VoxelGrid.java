@@ -43,7 +43,7 @@ public final class VoxelGrid {
     /** Espessura mínima de uma poça, em pixels (tensão superficial exagerada para dar para ver). */
     private static final int PUDDLE = 3;
     private static final int MAX_CELLS_PER_TICK = 96;
-    private static final int LOOK = 12;
+    private static final int LOOK = 24;
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     private static final int[][] SPREAD = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
 
@@ -339,7 +339,7 @@ public final class VoxelGrid {
             byte m = c.v[i];
             if (m == Mat.AIR || m == Mat.SLIME || (c.moved[i >> 6] & (1L << (i & 63))) != 0) continue;
             // Depois dos primeiros passos só areia e cascalho ainda se mexem.
-            if (step >= 2 && m != Mat.SAND && m != Mat.GRAVEL && m != Mat.RED_SAND) continue;
+            if (step >= (m == Mat.WATER ? 4 : 2) && m != Mat.SAND && m != Mat.GRAVEL && m != Mat.RED_SAND) continue;
             if (m != Mat.LAVA && boxedIn(c, i)) {
                 c.age[i] = 0;
                 continue;
@@ -351,7 +351,8 @@ public final class VoxelGrid {
             }
             // Quantas vezes por tick o material anda para o lado.
             boolean side = switch (m) {
-                case Mat.WATER, Mat.SNOW -> step < 2;           // cerca de 2,5 m/s
+                case Mat.WATER -> step < 4;                     // cerca de 5 m/s
+                case Mat.SNOW -> step < 2;                      // cerca de 2,5 m/s
                 case Mat.LAVA -> step == 0 && time % 4 == 0;    // cerca de 0,3 m/s
                 case Mat.SLIME -> step == 0 && time % 6 == 0;   // cerca de 0,2 m/s
                 default -> true;
