@@ -32,6 +32,9 @@ public class MarioLinkClient implements ClientModInitializer {
     private int seq;
     private double lx, lz;
     private boolean announced;
+    private int stable;
+    private float lastMarY;
+    private double lastMyY;
 
     @Override
     public void onInitializeClient() {
@@ -77,6 +80,10 @@ public class MarioLinkClient implements ClientModInitializer {
             mcBase = new double[] { me.getX(), me.getY(), me.getZ() };
             marBase = new double[] { p[4], p[5], p[6] };
         }
+        // re-align heights when Mario has been standing still (he may have landed after falling into the level)
+        if (Math.abs(p[5] - lastMarY) < 3f && Math.abs(me.getY() - lastMyY) < 0.05) stable++; else stable = 0;
+        lastMarY = p[5]; lastMyY = me.getY();
+        if (stable == 15) { mcBase[1] = me.getY(); marBase[1] = p[5]; }
         double x = mcBase[0] + (p[4] - marBase[0]) / SCALE;
         double y = mcBase[1] + (p[5] - marBase[1]) / SCALE;
         double z = mcBase[2] + (p[6] - marBase[2]) / SCALE;
@@ -92,5 +99,6 @@ public class MarioLinkClient implements ClientModInitializer {
         marioEntity.setYHeadRot(yaw);
         marioEntity.yBodyRot = yaw;
         marioEntity.setYRot(yaw);
+        marioEntity.setPose(net.minecraft.world.entity.Pose.STANDING);
     }
 }
