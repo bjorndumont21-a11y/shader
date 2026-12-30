@@ -1,0 +1,4 @@
+build/
+.gradle/
+app/src/main/cpp/llama.cpp/
+local.properties

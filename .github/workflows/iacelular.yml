@@ -1,0 +1,39 @@
+name: iacelular
+on:
+  push:
+    branches: [main]
+    paths: ['iacelular/**', '.github/workflows/iacelular.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compilar:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Baixar llama.cpp
+        run: git clone --depth 1 --branch b4600 https://github.com/ggerganov/llama.cpp iacelular/app/src/main/cpp/llama.cpp
+      - name: Compilar APK
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/out
+          gradle -p iacelular assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/out/build.log || true
+          cp iacelular/app/build/outputs/apk/debug/app-debug.apk /tmp/out/IA-Celular.apk || true
+      - name: Publicar no ramo "iacelular"
+        if: always()
+        run: |
+          cd /tmp/out
+          echo "$GITHUB_SHA" > commit.txt
+          tail -c 200000 build.log > build-tail.log; mv build-tail.log build.log
+          git init -q -b iacelular
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add . && git commit -qm "IA Celular $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" iacelular
