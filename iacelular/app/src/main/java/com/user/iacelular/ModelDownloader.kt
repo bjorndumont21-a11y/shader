@@ -13,8 +13,8 @@ object ModelDownloader {
     private const val URL_MODEL =
         "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/$MODEL_NAME"
 
-    /** onProgress recebe (bytes baixados, total ou -1). Lanca excecao se falhar. */
-    suspend fun download(context: Context, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
+    /** onProgress recebe a porcentagem (0 a 100). Lanca excecao se falhar. */
+    suspend fun download(context: Context, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "models").apply { mkdirs() }
         val dest = File(dir, MODEL_NAME)
         if (dest.exists()) return@withContext
@@ -51,9 +51,9 @@ object ModelDownloader {
                     out.write(buf, 0, n)
                     done += n
                     val now = System.currentTimeMillis()
-                    if (now - last > 300) { onProgress(done, total); last = now }
+                    if (now - last > 400 && total > 0) { onProgress((done * 100 / total).toInt()); last = now }
                 }
-                onProgress(done, total)
+                onProgress(100)
             }
         }
         if (total > 0 && part.length() != total) { part.delete(); throw IllegalStateException("Download incompleto") }

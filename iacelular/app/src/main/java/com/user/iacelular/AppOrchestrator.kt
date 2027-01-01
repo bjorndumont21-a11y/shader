@@ -1,30 +1,29 @@
 package com.user.iacelular
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
- * Regra de memoria do aparelho (3 GB de RAM): o modelo so fica carregado enquanto o app
- * esta aberto e e descarregado ao sair, para nao disputar memoria com outros programas
- * (por exemplo, um compilador rodando em paralelo).
+ * Regra de memoria do aparelho (3 GB de RAM): o Qwen e qualquer compilador pesado
+ * (proot/MinGW) nunca ficam na RAM ao mesmo tempo.
  */
-object AppOrchestrator {
-    private var engine: QwenEngine? = null
+class AppOrchestrator(private val context: Context, private val qwen: QwenEngine) {
+    private val mutex = Mutex()
 
-    @Synchronized
-    fun engine(context: Context): QwenEngine {
-        val e = engine ?: QwenEngine(context.applicationContext).also { engine = it }
-        return e
+    /** Garante o modelo carregado (em background). */
+    suspend fun ensureQwenLoaded() = mutex.withLock {
+        if (!qwen.isLoaded) withContext(Dispatchers.Default) { qwen.load() }
     }
 
-    /** Chamar em thread de background. */
-    @Synchronized
-    fun ensureLoaded(context: Context) {
-        val e = engine(context)
-        if (!e.isLoaded) e.load()
-    }
+    /** Descarrega o Qwen para liberar RAM. */
+    suspend fun unloadQwen() = mutex.withLock { qwen.unload() }
 
-    @Synchronized
-    fun release() {
-        engine?.unload()
+    /** Roda [block] (ex.: um compilador) com o Qwen fora da memoria; recarrega depois. */
+    suspend fun <T> withQwenUnloaded(block: suspend () -> T): T = mutex.withLock {
+        qwen.unload()
+        try { block() } finally { withContext(Dispatchers.Default) { if (!qwen.isLoaded) qwen.load() } }
     }
 }
